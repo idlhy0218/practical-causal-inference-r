@@ -39,6 +39,11 @@ format:
     toc-title: "On this page"
     number-sections: true
     code-copy: true
+    code-fold: true
+    code-summary: "Show R code"
+    code-tools:
+      source: false
+      toggle: true
     code-overflow: wrap
     highlight-style: github
     html-math-method: mathjax

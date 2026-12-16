@@ -20,6 +20,13 @@ $border-color:        $rule-soft;
 $code-bg:             #F5F1EB;
 $code-color:          #8B261D;
 
+// Unify all callout boxes (note, tip, important, warning, caution) to Dancheong Red family
+$callout-color-note:      $dancheong-vermilion;
+$callout-color-tip:       $dancheong-vermilion;
+$callout-color-important: #A63626;
+$callout-color-warning:   $dancheong-vermilion;
+$callout-color-caution:   #A63626;
+
 $font-family-sans-serif: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans KR", sans-serif;
 $font-family-monospace:  "JetBrains Mono", "Cascadia Code", Consolas, monospace;
 $headings-font-family:   "Source Serif 4", Georgia, "Noto Serif KR", serif;
@@ -105,18 +112,38 @@ pre.sourceCode code {
   line-height: 1.55;
 }
 
-// Callout boxes themed with Dancheong colors
-.callout.callout-style-default.callout-note {
-  border-left-color: $dancheong-indigo;
+// Code fold toggle ("Show R code")
+details.code-fold > summary {
+  font-family: $font-family-sans-serif;
+  font-size: 0.86rem;
+  font-weight: 500;
+  color: $dancheong-indigo;
+  cursor: pointer;
+  margin-bottom: 0.35rem;
 }
+
+details.code-fold > summary:hover {
+  color: $dancheong-vermilion;
+}
+
+// Callout boxes unified in Korean Dancheong red / vermilion family
+.callout.callout-style-default {
+  border-left-color: $dancheong-vermilion !important;
+  background-color: #FFFDFB;
+}
+
+.callout.callout-style-default > .callout-header {
+  background-color: #FCEEEB !important;
+  color: #8F2B1E;
+}
+
 .callout.callout-style-default.callout-important {
-  border-left-color: $dancheong-vermilion;
+  border-left-color: #A63626 !important;
 }
-.callout.callout-style-default.callout-tip {
-  border-left-color: $dancheong-jade;
-}
-.callout.callout-style-default.callout-warning {
-  border-left-color: $dancheong-gold;
+
+.callout.callout-style-default.callout-important > .callout-header {
+  background-color: #F9E5E1 !important;
+  color: #7D2216;
 }
 
 // Clean tables
