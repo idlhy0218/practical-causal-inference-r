@@ -1,6 +1,6 @@
 # Preface {.unnumbered}
 
-Welcome to **Causal Inference for Beginners with R**. This open textbook introduces the core ideas of causal inference from first principles, pairing plain-language intuition with essential mathematics and hands-on R simulations.
+Welcome to **Practical Causal Inference for Beginners with R**. This open textbook introduces the core ideas of causal inference from first principles, pairing plain-language intuition with essential mathematics and hands-on R simulations.
 
 Most introductory statistics courses teach you how to summarize data and test whether two variables move together. In real-world social science, public health, economics, and policy research, however, the questions that matter most are causal: *Did a job-training program raise earnings? Does tutoring improve exam scores? Did a new law reduce workplace discrimination?* Answering these questions requires more than running a regression—it requires understanding what would have happened in the counterfactual world where the policy or treatment did not occur.
 
@@ -31,6 +31,8 @@ install.packages(c("dplyr", "tidyr", "ggplot2", "patchwork", "scales"))
 ```
 
 ::: {.callout-note}
-## About the Color Palette
+## About the Color Palette & AI Assistance
 Figures throughout this book use a shared four-color palette inspired by traditional Korean **Dancheong** pigments—indigo blue (`#1D4E78`), vermilion red (`#C94A38`), jade green (`#24826A`), and ochre gold (`#D0901A`)—paired with distinct shapes and line types for high contrast and colorblind accessibility.
+
+**Transparency Note on AI Assistance:** This textbook was developed with the assistance of AI tools (including Google Antigravity) for drafting prose, structuring R simulation examples, designing visual assets, and configuring the Quarto Book publishing workflow. All statistical derivations, R code, simulation outputs, and pedagogical explanations are reviewed and verified by the author.
 :::
