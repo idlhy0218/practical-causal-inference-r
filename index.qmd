@@ -1,0 +1,36 @@
+# Preface {.unnumbered}
+
+Welcome to **Causal Inference for Beginners with R**. This open textbook introduces the core ideas of causal inference from first principles, pairing plain-language intuition with essential mathematics and hands-on R simulations.
+
+Most introductory statistics courses teach you how to summarize data and test whether two variables move together. In real-world social science, public health, economics, and policy research, however, the questions that matter most are causal: *Did a job-training program raise earnings? Does tutoring improve exam scores? Did a new law reduce workplace discrimination?* Answering these questions requires more than running a regression—it requires understanding what would have happened in the counterfactual world where the policy or treatment did not occur.
+
+## How This Book Works
+
+Every chapter follows a consistent four-part rhythm designed to build both conceptual clarity and practical coding fluency:
+
+1. **Intuition first:** A concrete, everyday research question that motivates why a standard statistical shortcut fails.
+2. **Core math:** The minimal formal notation (potential outcomes, decompositions, or identification assumptions) needed to see *exactly* what an estimator captures.
+3. **Simulation in R:** Transparent, self-contained R code using simulated data where we know the true causal effect—so you can watch biased estimators fail and valid causal strategies succeed.
+4. **Practice exercises:** Short coding prompts at the end of each chapter to test your understanding by modifying the simulation.
+
+## Planned Roadmap
+
+- **Chapter 1 — Correlation Is Not Causation** *(available now)*: Potential outcomes, the fundamental problem of causal inference, selection bias, and randomization.
+- **Chapter 2 — Directed Acyclic Graphs (DAGs)** *(coming soon)*: Confounders, mediators, colliders, and the backdoor criterion.
+- **Chapter 3 — Controlling for Confounders with Regression and Matching** *(coming soon)*: Conditional independence, linear regression as weighted averages, and propensity scores.
+- **Chapter 4 — Difference-in-Differences** *(coming soon)*: Parallel trends, two-way fixed effects, and event-study plots.
+- **Chapter 5 — Instrumental Variables** *(coming soon)*: Encouragement designs, local average treatment effects, and two-stage least squares.
+- **Chapter 6 — Regression Discontinuity Designs** *(coming soon)*: Sharp cutoffs, bandwidth selection, and visual checks.
+
+## Setting Up R
+
+All code chunks in this book use base R and a small set of standard packages (`dplyr`, `tidyr`, `ggplot2`, `patchwork`, and `scales`). Install them once before running the exercises:
+
+```r
+install.packages(c("dplyr", "tidyr", "ggplot2", "patchwork", "scales"))
+```
+
+::: {.callout-note}
+## About the Color Palette
+Figures throughout this book use a shared four-color palette inspired by traditional Korean **Dancheong** pigments—indigo blue (`#1D4E78`), vermilion red (`#C94A38`), jade green (`#24826A`), and ochre gold (`#D0901A`)—paired with distinct shapes and line types for high contrast and colorblind accessibility.
+:::

@@ -1,0 +1,142 @@
+/*-- scss:defaults --*/
+
+// Korean Dancheong x Editorial Book Palette
+$dancheong-indigo:    #1D4E78;  // Guncheong (Indigo Blue)
+$dancheong-vermilion: #C94A38;  // Juhong (Vermilion Red)
+$dancheong-jade:      #24826A;  // Yangrok (Jade Green)
+$dancheong-gold:      #D0901A;  // Chijahwang (Ochre Gold)
+$paper-ivory:         #FFFBF7;
+$sidebar-ivory:       #F8F3EC;
+$ink-primary:         #262422;
+$ink-muted:           #5C5752;
+$rule-soft:           #E4DDD4;
+
+$body-bg:             $paper-ivory;
+$body-color:          $ink-primary;
+$link-color:          $dancheong-indigo;
+$link-hover-color:    $dancheong-vermilion;
+$primary:             $dancheong-indigo;
+$border-color:        $rule-soft;
+$code-bg:             #F5F1EB;
+$code-color:          #8B261D;
+
+$font-family-sans-serif: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans KR", sans-serif;
+$font-family-monospace:  "JetBrains Mono", "Cascadia Code", Consolas, monospace;
+$headings-font-family:   "Source Serif 4", Georgia, "Noto Serif KR", serif;
+$headings-font-weight:   700;
+$headings-color:         $ink-primary;
+$font-size-root:         16.5px;
+$line-height-base:       1.72;
+
+/*-- scss:rules --*/
+
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;0,8..60,700;1,8..60,400&display=swap');
+
+// Crisp readable editorial prose
+body {
+  background-color: $paper-ivory;
+  color: $ink-primary;
+  -webkit-font-smoothing: antialiased;
+}
+
+main.content p,
+main.content li {
+  font-family: "Source Serif 4", Georgia, "Noto Serif KR", serif;
+  font-size: 1.03rem;
+  line-height: 1.76;
+}
+
+// Heading hierarchy with Dancheong accents
+h1, .title {
+  color: $ink-primary;
+  border-bottom: 3px solid $dancheong-vermilion;
+  padding-bottom: 0.45rem;
+  margin-bottom: 1.25rem;
+}
+
+h2 {
+  color: $dancheong-indigo;
+  border-bottom: 1px solid $rule-soft;
+  padding-bottom: 0.3rem;
+  margin-top: 2.2rem;
+}
+
+h3 {
+  color: $dancheong-jade;
+  margin-top: 1.6rem;
+}
+
+// Sidebar styling & clean Dancheong logo presentation
+.sidebar.sidebar-navigation {
+  background-color: $sidebar-ivory;
+  border-right: 1px solid $rule-soft;
+}
+
+.sidebar-logo {
+  max-width: 155px;
+  border-radius: 14px;
+  display: block;
+  margin: 0.5rem auto 0.85rem auto;
+  mix-blend-mode: multiply;
+}
+
+.sidebar-title {
+  font-family: "Source Serif 4", Georgia, serif;
+  font-weight: 700;
+  color: $ink-primary;
+  line-height: 1.25;
+}
+
+div.sidebar-item-container .active {
+  color: $dancheong-vermilion !important;
+  font-weight: 600;
+}
+
+// Code blocks
+div.sourceCode {
+  background-color: #F7F4EE;
+  border: 1px solid $rule-soft;
+  border-left: 4px solid $dancheong-indigo;
+  border-radius: 6px;
+}
+
+pre.sourceCode code {
+  font-size: 0.87rem;
+  line-height: 1.55;
+}
+
+// Callout boxes themed with Dancheong colors
+.callout.callout-style-default.callout-note {
+  border-left-color: $dancheong-indigo;
+}
+.callout.callout-style-default.callout-important {
+  border-left-color: $dancheong-vermilion;
+}
+.callout.callout-style-default.callout-tip {
+  border-left-color: $dancheong-jade;
+}
+.callout.callout-style-default.callout-warning {
+  border-left-color: $dancheong-gold;
+}
+
+// Clean tables
+table.table {
+  border-top: 2px solid $ink-primary;
+  border-bottom: 2px solid $ink-primary;
+  font-family: $font-family-sans-serif;
+  font-size: 0.92rem;
+}
+
+table.table thead th {
+  border-bottom: 1px solid $ink-primary;
+  font-weight: 600;
+}
+
+// Figure captions
+figcaption.figure-caption,
+.quarto-float-caption {
+  font-family: $font-family-sans-serif;
+  font-size: 0.88rem;
+  color: $ink-muted;
+  margin-top: 0.5rem;
+}

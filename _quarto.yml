@@ -1,0 +1,47 @@
+project:
+  type: book
+
+execute:
+  freeze: auto
+  echo: true
+  warning: false
+  message: false
+
+book:
+  title: "Causal Inference for Beginners with R"
+  subtitle: "From Correlation to Causation Through Intuition, Math, and Simulation"
+  author: "Heeyoung Lee"
+  date: last-modified
+  date-format: "YYYY-MM-DD"
+  site-url: https://idlhy0218.github.io/causal-inference-r/
+  repo-url: https://github.com/idlhy0218/causal-inference-r
+  repo-branch: main
+  repo-actions: [edit, issue]
+  search: true
+  page-navigation: true
+  sidebar:
+    logo: assets/logo.png
+    logo-alt: "Causal Inference for Beginners with R — Dancheong DAG emblem"
+    style: docked
+    background: light
+    collapse-level: 2
+  chapters:
+    - index.qmd
+    - chapters/01_correlation_vs_causation.qmd
+
+format:
+  html:
+    theme:
+      - cosmo
+      - assets/custom.scss
+    toc: true
+    toc-depth: 3
+    toc-title: "On this page"
+    number-sections: true
+    code-copy: true
+    code-overflow: wrap
+    highlight-style: github
+    html-math-method: mathjax
+    fig-align: center
+    fig-dpi: 300
+    smooth-scroll: true
