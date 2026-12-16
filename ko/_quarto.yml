@@ -34,7 +34,11 @@ book:
     collapse-level: 2
   chapters:
     - index.qmd
-    - chapters/01_correlation_vs_causation.qmd
+    - part: "제1부. 인과추론의 기초와 언어"
+      chapters:
+        - chapters/01_correlation_vs_causation.qmd
+        - chapters/02_potential_outcomes.qmd
+        - chapters/03_causal_dags.qmd
 
 format:
   html:

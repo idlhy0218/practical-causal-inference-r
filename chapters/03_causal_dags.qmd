@@ -1,0 +1,748 @@
+# Causal Diagrams (DAGs) and Bad Controls
+
+Suppose a labor economist wants to estimate the causal effect of earning a **college degree** ($D$) on **annual earnings** ($Y$). Their survey dataset contains five additional variables: family socioeconomic status ($X$), pre-college test scores ($P$), first-job occupational skill level ($M$), whether the respondent was promoted to an executive role ($C$), and an unobserved aptitude factor ($U$).
+
+A tempting reflex in applied regression is the "kitchen-sink" rule: *when in doubt, control for every variable in the dataset*. That instinct often backfires. Some control variables remove bias, some improve precision without changing bias, and others actively **destroy** an otherwise unbiased causal estimate.
+
+To decide which variables belong in a model *before* writing a single regression line, causal inference pairs the potential outcomes framework with **Directed Acyclic Graphs (DAGs)** (Pearl, 1995; Morgan & Winship, 2015). In this chapter, we learn the grammar of DAGs, simulate all three elemental causal structures in R, apply the **backdoor criterion**, and watch the kitchen-sink regression trap unfold on simulated labor-market data.
+
+```{r}
+#| label: setup-ch3
+#| include: false
+
+library(dplyr)
+library(tidyr)
+library(tibble)
+library(ggplot2)
+library(patchwork)
+library(scales)
+library(knitr)
+
+# Shared Korean Dancheong palette
+col_indigo    <- "#1D4E78"
+col_vermilion <- "#C94A38"
+col_jade      <- "#24826A"
+col_gold      <- "#D0901A"
+
+theme_book <- theme_minimal(base_size = 11) +
+  theme(
+    plot.background  = element_rect(fill = "#FFFBF7", color = NA),
+    panel.background = element_rect(fill = "white", color = NA),
+    panel.border     = element_rect(fill = NA, color = "#D8D0C5", linewidth = 0.5),
+    panel.grid.minor = element_blank(),
+    plot.title       = element_text(face = "bold", size = 11.5, color = "#262422"),
+    plot.subtitle    = element_text(size = 9.5, color = "#5C5752"),
+    legend.position  = "bottom",
+    legend.title     = element_blank()
+  )
+
+# Helper to trim arrows neatly at circular node boundaries (with coord_fixed)
+trim_edges <- function(df, r_start = 0.30, r_end = 0.34) {
+  df |>
+    mutate(
+      dx   = xend - x,
+      dy   = yend - y,
+      dist = sqrt(dx^2 + dy^2),
+      xs   = x + dx * (r_start / dist),
+      ys   = y + dy * (r_start / dist),
+      xe   = xend - dx * (r_end / dist),
+      ye   = yend - dy * (r_end / dist)
+    )
+}
+```
+
+## The Grammar of DAGs
+
+A **Directed Acyclic Graph (DAG)** encodes our causal theory about how data are generated using two objects:
+
+- **Nodes** represent variables (observed variables in solid circles; unobserved variables in dashed circles).
+- **Directed edges (arrows)** represent direct causal effects: $A \to B$ means changing $A$ can directly change $B$.
+- **Acyclic** means you cannot follow arrows in a closed loop back to the starting variable (causes precede effects in time).
+
+The most informative parts of a DAG are often the **missing arrows**. Drawing $X \to D$ allows $X$ to affect $D$; *omitting* an arrow between $A$ and $B$ makes the strong substantive assumption that $A$ has zero direct causal effect on $B$.
+
+A **path** between treatment $D$ and outcome $Y$ is any sequence of connected nodes regardless of arrow direction. Paths come in two types:
+
+1. **Causal (front-door) paths:** Every arrow along the path points forward from $D$ toward $Y$ (for example, $D \to Y$ or $D \to M \to Y$). We want to keep these paths **open**.
+2. **Non-causal (backdoor) paths:** Any path between $D$ and $Y$ that begins with an arrow pointing *into* $D$ (for example, $D \leftarrow X \to Y$). Open backdoor paths transmit non-causal correlation (confounding) and must be **blocked**.
+
+::: {.callout-note}
+## Connecting DAGs and Potential Outcomes
+DAGs and potential outcomes are not competing theories—they are two complementary languages for the same causal reality. Blocking every open backdoor path between $D$ and $Y$ by conditioning on a valid set of covariates $X$ achieves **conditional exchangeability (unconfoundedness)**:
+
+$$(Y_i(1), Y_i(0)) \perp\!\!\!\perp D_i \mid X_i$$
+
+Once all backdoor paths are closed and all causal paths remain open, comparing treated and untreated units with the same $X_i$ identifies the causal effect.
+:::
+
+## The Three Elemental Causal Structures
+
+Every complex causal diagram—no matter how many variables it includes—is built out of just **three** three-node junctions (@fig-three-structures):
+
+1. **Fork (Confounder):** $D \leftarrow X \to Y$. A common cause $X$ sends arrows into both $D$ and $Y$. The path is **open** by default, creating spurious correlation between $D$ and $Y$. **Controlling for $X$ blocks the path** and removes confounding bias.
+2. **Chain (Mediator):** $D \to M \to Y$. Treatment $D$ affects an intermediate channel $M$, which in turn affects $Y$. The path is **open** by default and carries part of the causal effect. **Controlling for $M$ blocks the causal channel**, causing *overcontrol (post-treatment) bias* if your goal is the total causal effect.
+3. **Collider (Common Effect):** $D \to C \leftarrow Y$. Both $D$ and $Y$ point *into* a shared outcome $C$. A collider path is **naturally blocked** by default—it transmits zero correlation between $D$ and $Y$. **Controlling for $C$ (or selecting a sample based on $C$) opens a spurious path**, creating *collider bias*.
+
+```{r}
+#| label: fig-three-structures
+#| fig-cap: "The three elemental building blocks of every causal diagram. Forks (confounders) transmit non-causal bias unless controlled; chains (mediators) carry genuine causal effects and should not be controlled when estimating total effects; colliders are blocked by default and open a spurious path only if conditioned on."
+#| fig-width: 10.5
+#| fig-height: 3.7
+
+make_triad <- function(title, subtitle, nodes_df, edges_df, note_text, note_col) {
+  e <- trim_edges(edges_df, r_start = 0.34, r_end = 0.38)
+  ggplot() +
+    geom_segment(
+      data = e,
+      aes(x = xs, y = ys, xend = xe, yend = ye, color = col, linetype = lty),
+      linewidth = 1.05,
+      arrow = arrow(length = unit(0.20, "cm"), type = "closed"),
+      show.legend = FALSE
+    ) +
+    geom_point(
+      data = nodes_df,
+      aes(x = x, y = y, fill = fill, color = border),
+      shape = 21, size = 14, stroke = 1.2, show.legend = FALSE
+    ) +
+    geom_text(
+      data = nodes_df,
+      aes(x = x, y = y, label = label, color = text_col),
+      fontface = "bold", size = 4.2, show.legend = FALSE
+    ) +
+    geom_text(
+      data = nodes_df,
+      aes(x = x, y = y_sub, label = sub),
+      size = 2.9, color = "#5C5752", lineheight = 1.05
+    ) +
+    annotate("label", x = 1.5, y = -0.35, label = note_text,
+             size = 2.85, fontface = "bold", color = note_col,
+             fill = "#FFFBF7", label.size = 0.3) +
+    scale_color_identity() +
+    scale_fill_identity() +
+    scale_linetype_identity() +
+    coord_fixed(xlim = c(-0.2, 3.2), ylim = c(-0.75, 2.55)) +
+    labs(title = title, subtitle = subtitle) +
+    theme_void(base_size = 11) +
+    theme(
+      plot.background = element_rect(fill = "#FFFBF7", color = "#D8D0C5", linewidth = 0.5),
+      plot.title      = element_text(face = "bold", size = 11, color = "#262422", hjust = 0.5, margin = margin(t = 6)),
+      plot.subtitle   = element_text(size = 8.8, color = "#5C5752", hjust = 0.5, margin = margin(t = 2, b = 4)),
+      plot.margin     = margin(4, 6, 4, 6)
+    )
+}
+
+# Panel A: Fork
+nodes_fork <- tibble(
+  label = c("X", "D", "Y"),
+  x = c(1.5, 0.35, 2.65), y = c(1.95, 0.55, 0.55),
+  y_sub = c(2.40, 0.08, 0.08),
+  sub = c("Confounder", "Treatment", "Outcome"),
+  fill = c("#FCEEEB", "#EBF2F7", "#EBF5F1"),
+  border = c(col_vermilion, col_indigo, col_jade),
+  text_col = c(col_vermilion, col_indigo, col_jade)
+)
+edges_fork <- tibble(
+  x = c(1.5, 1.5, 0.35), y = c(1.95, 1.95, 0.55),
+  xend = c(0.35, 2.65, 2.65), yend = c(0.55, 0.55, 0.55),
+  col = c(col_vermilion, col_vermilion, col_jade),
+  lty = c("solid", "solid", "solid")
+)
+
+p_fork <- make_triad(
+  "A. Fork (Confounder)",
+  "D <- X -> Y (backdoor open)",
+  nodes_fork, edges_fork,
+  "Control for X -> BLOCKS bias",
+  col_jade
+)
+
+# Panel B: Chain
+nodes_chain <- tibble(
+  label = c("D", "M", "Y"),
+  x = c(0.35, 1.5, 2.65), y = c(1.25, 1.25, 1.25),
+  y_sub = c(0.76, 0.76, 0.76),
+  sub = c("Treatment", "Mediator", "Outcome"),
+  fill = c("#EBF2F7", "#FBF3E2", "#EBF5F1"),
+  border = c(col_indigo, col_gold, col_jade),
+  text_col = c(col_indigo, col_gold, col_jade)
+)
+edges_chain <- tibble(
+  x = c(0.35, 1.5), y = c(1.25, 1.25),
+  xend = c(1.5, 2.65), yend = c(1.25, 1.25),
+  col = c(col_jade, col_jade),
+  lty = c("solid", "solid")
+)
+
+p_chain <- make_triad(
+  "B. Chain (Mediator)",
+  "D -> M -> Y (causal path)",
+  nodes_chain, edges_chain,
+  "Do NOT control for M (blocks effect)",
+  col_vermilion
+)
+
+# Panel C: Collider
+nodes_coll <- tibble(
+  label = c("D", "C", "Y"),
+  x = c(0.35, 1.5, 2.65), y = c(1.95, 0.55, 1.95),
+  y_sub = c(2.40, 0.08, 2.40),
+  sub = c("Cause 1", "Collider", "Cause 2"),
+  fill = c("#EBF2F7", "#FCEEEB", "#EBF5F1"),
+  border = c(col_indigo, col_vermilion, col_jade),
+  text_col = c(col_indigo, col_vermilion, col_jade)
+)
+edges_coll <- tibble(
+  x = c(0.35, 2.65), y = c(1.95, 1.95),
+  xend = c(1.5, 1.5), yend = c(0.55, 0.55),
+  col = c(col_indigo, col_jade),
+  lty = c("solid", "solid")
+)
+
+p_coll <- make_triad(
+  "C. Collider (Common Effect)",
+  "D -> C <- Y (blocked by default)",
+  nodes_coll, edges_coll,
+  "Do NOT control for C (OPENS bias!)",
+  col_vermilion
+)
+
+p_fork + p_chain + p_coll
+```
+
+| Structure | Path diagram | Default state | What happens if you control for the middle node? | Action for total effect |
+|:---|:---|:---|:---|:---|
+| **Fork (Confounder)** | $D \leftarrow X \to Y$ | **Open** (spurious bias) | **Closes** the backdoor path | **Control for $X$** |
+| **Chain (Mediator)** | $D \to M \to Y$ | **Open** (causal signal) | **Blocks** part or all of the causal effect | **Do not control for $M$** |
+| **Collider (Common Effect)** | $D \to C \leftarrow Y$ | **Blocked** (no bias) | **Opens** a spurious correlation path | **Do not control for $C$** |
+
+: Summary rules for the three elemental DAG structures. {#tbl-three-structures}
+
+## Watching Forks, Chains, and Colliders in R
+
+Nothing builds DAG intuition faster than simulating each of the three structures where we know the exact true causal effect and watching what conditioning does.
+
+### 1. Fork (Confounder): Family SES, College, and Earnings
+
+Suppose family socioeconomic status $X_i \sim \mathcal{N}(0, 1)$ raises both the probability of earning a college degree ($D_i$) and adult earnings ($Y_i$):
+
+$$
+\begin{aligned}
+X_i &\sim \mathcal{N}(0, 1), \qquad P(D_i = 1 \mid X_i) = \text{logit}^{-1}(1.3\,X_i) \\
+Y_i &= 40 + 12\,D_i + 9\,X_i + \varepsilon_i, \quad \varepsilon_i \sim \mathcal{N}(0, 5^2)
+\end{aligned}
+$$
+
+Here, the true causal return to college is **+12.0** ($12,000/year). Leaving $X_i$ out leaves the fork $D \leftarrow X \to Y$ open, attributing family background advantages to the college degree.
+
+### 2. Chain (Mediator): College, Skilled Occupation, and Earnings
+
+Now suppose college ($D_i$) is randomly assigned (no confounding!) and boosts earnings through two channels—a direct credential effect (+4.8k) and an indirect occupational-sorting effect where college increases occupational skill score $M_i$ by +1.2 units, and each unit of $M_i$ raises earnings by +6.0k:
+
+$$
+\begin{aligned}
+M_i &= 1.2\,D_i + \nu_i, \quad \nu_i \sim \mathcal{N}(0, 0.8^2) \\
+Y_i &= 40 + 4.8\,D_i + 6.0\,M_i + \varepsilon_i, \quad \varepsilon_i \sim \mathcal{N}(0, 4^2)
+\end{aligned}
+$$
+
+Substituting $M_i$ into the earnings equation gives the **true total causal effect**:
+
+$$\text{Total Effect} = \underbrace{4.8}_{\text{direct } (D \to Y)} + \underbrace{1.2 \times 6.0}_{\text{indirect } (D \to M \to Y)} = 4.8 + 7.2 = +12.0$$
+
+If a researcher naively controls for post-graduation occupation $M_i$, the regression holds occupation fixed and throws away the $7,200 indirect channel—reporting only **+4.8k** instead of **+12.0k**.
+
+### 3. Collider (Common Effect): Skill, Connections, and Elite Hiring
+
+Finally, consider a classic labor-market collider. Suppose across all job applicants ($N = 1{,}500$), **technical skill** ($D_i \sim \mathcal{N}(0, 1)$) and **social connections** ($Y_i \sim \mathcal{N}(0, 1)$) are **completely unrelated** (true causal effect = **0.0**). An elite firm hires applicants whose combined score exceeds a threshold:
+
+$$C_i = \mathbb{1}(D_i + Y_i + \varepsilon_i > 1.2)$$
+
+Why does conditioning on hired workers ($C_i = 1$) create a fake **negative** correlation? Think about an applicant who made it past the bar ($D_i + Y_i > 1.2$): if you learn that this hired employee has very *weak* social connections ($Y_i < 0$), then they *must* have exceptionally high technical skill ($D_i > 1.2$) to have been hired at all! Conditioning on a shared outcome induces negative dependence between two independent causes.
+
+@fig-three-sims runs all three simulations side by side.
+
+```{r}
+#| label: fig-three-sims
+#| fig-cap: "Simulating the three elemental DAG structures in R (N = 1,500 each). Panel A (Fork): controlling for confounder X removes +9.5k of upward bias and recovers the true +12k effect. Panel B (Chain): mistakenly controlling for mediator M strips away the indirect channel and cuts the estimated college return from +12k to +4.8k. Panel C (Collider): technical skill and social connections have zero correlation in the applicant pool (gray dashed line), yet conditioning on hired workers (C = 1, vermilion line) creates a sharp negative spurious slope."
+#| fig-width: 10.6
+#| fig-height: 4.3
+
+set.seed(2026)
+n_tri <- 1500
+
+# 1. Fork simulation
+x_f <- rnorm(n_tri)
+d_f <- rbinom(n_tri, 1, plogis(1.3 * x_f))
+y_f <- 40 + 12 * d_f + 9 * x_f + rnorm(n_tri, 0, 5)
+fork_est <- tibble(
+  Model = factor(c("Uncontrolled\n(fork open)", "Control for X\n(fork blocked)"),
+                 levels = c("Uncontrolled\n(fork open)", "Control for X\n(fork blocked)")),
+  Est   = c(coef(lm(y_f ~ d_f))["d_f"], coef(lm(y_f ~ d_f + x_f))["d_f"]),
+  Color = c(col_vermilion, col_jade)
+)
+
+# 2. Chain simulation
+d_m <- rbinom(n_tri, 1, 0.5)
+m_m <- 1.2 * d_m + rnorm(n_tri, 0, 0.8)
+y_m <- 40 + 4.8 * d_m + 6.0 * m_m + rnorm(n_tri, 0, 4)
+chain_est <- tibble(
+  Model = factor(c("Uncontrolled\n(total effect)", "Control for M\n(overcontrol bias)"),
+                 levels = c("Uncontrolled\n(total effect)", "Control for M\n(overcontrol bias)")),
+  Est   = c(coef(lm(y_m ~ d_m))["d_m"], coef(lm(y_m ~ d_m + m_m))["d_m"]),
+  Color = c(col_jade, col_vermilion)
+)
+
+# 3. Collider simulation
+d_c <- rnorm(n_tri)
+y_c <- rnorm(n_tri)
+c_hired <- as.integer(d_c + y_c + rnorm(n_tri, 0, 0.35) > 1.2)
+coll_df <- tibble(
+  skill = d_c,
+  conn  = y_c,
+  status = factor(ifelse(c_hired == 1, "Hired (C = 1)", "Not hired (C = 0)"),
+                  levels = c("Not hired (C = 0)", "Hired (C = 1)"))
+)
+slope_all   <- coef(lm(conn ~ skill, data = coll_df))["skill"]
+slope_hired <- coef(lm(conn ~ skill, data = filter(coll_df, status == "Hired (C = 1)")))["skill"]
+
+p_sim_fork <- ggplot(fork_est, aes(x = Model, y = Est, fill = Color)) +
+  geom_hline(yintercept = 12, linetype = "dashed", color = col_indigo, linewidth = 0.8) +
+  geom_col(width = 0.52, show.legend = FALSE) +
+  geom_text(aes(label = sprintf("%+.1f", Est)), vjust = -0.5, fontface = "bold", size = 3.3, color = "#262422") +
+  annotate("label", x = 2.0, y = 16.5, label = "Truth = +12", hjust = 0.5, size = 2.9,
+           color = col_indigo, fill = "white", fontface = "bold", label.size = 0.25) +
+  scale_fill_identity() +
+  coord_cartesian(ylim = c(0, 26)) +
+  labs(title = "A. Fork (Confounder)", subtitle = "Controlling for X removes bias",
+       x = NULL, y = "Estimated effect ($1,000s)") +
+  theme_book
+
+p_sim_chain <- ggplot(chain_est, aes(x = Model, y = Est, fill = Color)) +
+  geom_hline(yintercept = 12, linetype = "dashed", color = col_indigo, linewidth = 0.8) +
+  geom_col(width = 0.52, show.legend = FALSE) +
+  geom_text(aes(label = sprintf("%+.1f", Est)), vjust = -0.5, fontface = "bold", size = 3.3, color = "#262422") +
+  annotate("text", x = 2.4, y = 12.9, label = "Total = +12", hjust = 1, size = 2.9, color = col_indigo, fontface = "bold") +
+  scale_fill_identity() +
+  coord_cartesian(ylim = c(0, 16)) +
+  labs(title = "B. Chain (Mediator)", subtitle = "Controlling for M destroys total effect",
+       x = NULL, y = "Estimated effect ($1,000s)") +
+  theme_book
+
+p_sim_coll <- ggplot(coll_df, aes(x = skill, y = conn)) +
+  geom_point(aes(color = status, shape = status), alpha = 0.30, size = 1.3) +
+  geom_smooth(method = "lm", se = FALSE, color = "#5C5752", linetype = "dashed", linewidth = 0.9) +
+  geom_smooth(data = filter(coll_df, status == "Hired (C = 1)"),
+              method = "lm", se = FALSE, color = col_vermilion, linewidth = 1.15) +
+  annotate("label", x = -2.8, y = 2.85,
+           label = sprintf("All applicants: slope = %+.2f\nHired (C=1): slope = %+.2f", slope_all, slope_hired),
+           hjust = 0, vjust = 1, size = 2.75, fontface = "bold", color = "#262422",
+           fill = alpha("white", 0.92), label.size = 0.25) +
+  scale_color_manual(values = c("Not hired (C = 0)" = "#B5ACA2", "Hired (C = 1)" = col_vermilion)) +
+  scale_shape_manual(values = c("Not hired (C = 0)" = 16, "Hired (C = 1)" = 17)) +
+  coord_cartesian(xlim = c(-3, 3.2), ylim = c(-3, 3.2)) +
+  labs(title = "C. Collider (Elite Hiring)", subtitle = "Conditioning on C = 1 creates fake negative slope",
+       x = "Technical skill (D)", y = "Social connections (Y)") +
+  theme_book
+
+(p_sim_fork + p_sim_chain + p_sim_coll) +
+  plot_layout(widths = c(0.85, 0.85, 1.25))
+```
+
+## The Backdoor Criterion and the Kitchen-Sink Trap
+
+Now let us combine multiple variables into one realistic labor-economics DAG—estimating the total effect of a **college degree** ($D$) on **annual earnings** ($Y$)—and apply Judea Pearl's **Backdoor Criterion** (Pearl, 1995).
+
+::: {.callout-important}
+## The Backdoor Criterion (4-Step Recipe)
+A set of control variables $S$ satisfies the **backdoor criterion** relative to $(D, Y)$ if:
+
+1. **No variable in $S$ is a descendant of $D$** (never control for post-treatment outcomes such as mediators or colliders caused by $D$).
+2. **$S$ blocks every backdoor path** between $D$ and $Y$ (every path starting with an arrow into $D$).
+
+**Practical 4-step workflow:**
+(1) List every path connecting $D$ and $Y$; (2) label each path as *causal* or *backdoor*; (3) mark backdoor paths containing an unconditioned collider as *already blocked*; (4) choose a set $S$ of pre-treatment variables that closes every remaining open backdoor path without opening any blocked collider path.
+:::
+
+Consider the five-variable college earnings DAG in @fig-college-dag.
+
+```{r}
+#| label: fig-college-dag
+#| fig-cap: "A multi-variable DAG for estimating the total causal return to a college degree (D) on annual earnings (Y). Family SES (X) opens a backdoor path and must be controlled. Pre-college skill (P) is a neutral precision control that predicts Y without affecting D. Occupation (M) is a post-treatment mediator, and Executive promotion (C) is a collider—both are bad controls."
+#| fig-width: 9.2
+#| fig-height: 4.8
+
+dag_nodes <- tibble(
+  id    = c("X", "P", "D", "M", "Y", "C"),
+  x     = c(1.0, 4.4, 0.7, 2.7, 4.7, 2.7),
+  y     = c(2.95, 2.95, 1.30, 1.30, 1.30, 0.02),
+  label = c("X", "P", "D", "M", "Y", "C"),
+  sub   = c(
+    "Family SES\n(Good control)",
+    "Pre-college skill\n(Precision control)",
+    "College\n(Treatment)",
+    "Occupation\n(Bad: Mediator)",
+    "Earnings\n(Outcome)",
+    "Exec. Promotion\n(Bad: Collider)"
+  ),
+  y_off = c(0.46, 0.46, -0.48, -0.46, -0.48, -0.46),
+  fill  = c("#FCEEEB", "#EBF2F7", "#1D4E78", "#FBF3E2", "#24826A", "#FCEEEB"),
+  bcol  = c(col_vermilion, col_indigo, col_indigo, col_gold, col_jade, col_vermilion),
+  tcol  = c(col_vermilion, col_indigo, "white", col_gold, "white", col_vermilion)
+)
+
+dag_edges <- tibble(
+  x    = c(1.0, 4.4, 0.7, 2.7, 0.7, 4.7),
+  y    = c(2.95, 2.95, 1.30, 1.30, 1.30, 1.30),
+  xend = c(0.7, 4.7, 2.7, 4.7, 2.7, 2.7),
+  yend = c(1.30, 1.30, 1.30, 1.30, 0.02, 0.02),
+  col  = c(col_vermilion, col_indigo, col_jade, col_jade, col_vermilion, col_vermilion)
+)
+
+straight_e <- trim_edges(dag_edges, r_start = 0.30, r_end = 0.34)
+
+ggplot() +
+  # Confounder X -> Y gently curved above the D -> Y direct path
+  geom_curve(
+    aes(x = 1.29, y = 2.90, xend = 4.50, yend = 1.60),
+    curvature = -0.18, color = col_vermilion, linewidth = 1.05,
+    arrow = arrow(length = unit(0.20, "cm"), type = "closed")
+  ) +
+  # Direct D -> Y curved arc cleanly above M
+  geom_curve(
+    aes(x = 0.96, y = 1.48, xend = 4.42, yend = 1.50),
+    curvature = -0.24, color = col_jade, linewidth = 1.15,
+    arrow = arrow(length = unit(0.20, "cm"), type = "closed")
+  ) +
+  geom_segment(
+    data = straight_e,
+    aes(x = xs, y = ys, xend = xe, yend = ye, color = col),
+    linewidth = 1.05,
+    arrow = arrow(length = unit(0.20, "cm"), type = "closed"),
+    show.legend = FALSE
+  ) +
+  geom_point(
+    data = dag_nodes,
+    aes(x = x, y = y, fill = fill, color = bcol),
+    shape = 21, size = 15, stroke = 1.3, show.legend = FALSE
+  ) +
+  geom_text(
+    data = dag_nodes,
+    aes(x = x, y = y, label = label, color = tcol),
+    fontface = "bold", size = 4.5, show.legend = FALSE
+  ) +
+  geom_text(
+    data = dag_nodes,
+    aes(x = x, y = y + y_off, label = sub),
+    size = 3.0, color = "#262422", lineheight = 1.05, fontface = "plain"
+  ) +
+  annotate("label", x = 2.7, y = 2.02, label = "Direct effect (+4.8k)",
+           size = 2.95, color = col_jade, fontface = "bold",
+           fill = "#FFFBF7", label.size = 0) +
+  scale_color_identity() +
+  scale_fill_identity() +
+  coord_fixed(xlim = c(-0.2, 5.6), ylim = c(-0.75, 3.70)) +
+  labs(
+    title = "Causal Diagram for the College Earnings Return",
+    subtitle = "Green arrows = causal paths (+12.0k total); red arrows = confounding or collider paths"
+  ) +
+  theme_void(base_size = 11) +
+  theme(
+    plot.background = element_rect(fill = "#FFFBF7", color = "#D8D0C5", linewidth = 0.5),
+    plot.title      = element_text(face = "bold", size = 12, color = "#262422", hjust = 0.5, margin = margin(t = 8)),
+    plot.subtitle   = element_text(size = 9.5, color = "#5C5752", hjust = 0.5, margin = margin(t = 2, b = 4)),
+    plot.margin     = margin(4, 8, 8, 8)
+  )
+```
+
+Let us audit every path between $D$ and $Y$ in @fig-college-dag before running any regression:
+
+| Path | Type | Status before controls | Verdict on intermediate variable |
+|:---|:---|:---|:---|
+| $D \to Y$ | Causal (direct) | Open | Keep open (+4.8k) |
+| $D \to M \to Y$ | Causal (indirect) | Open | Keep open (+7.2k); **$M$ is a bad control (mediator)** |
+| $D \leftarrow X \to Y$ | Backdoor (fork) | **Open (biased!)** | **$X$ is a good control (confounder)** — control for $X$ |
+| $D \to C \leftarrow Y$ | Non-causal (collider) | Already blocked | **$C$ is a bad control (collider)** — do *not* control for $C$ |
+| $P \to Y$ | Pure outcome predictor | Not a path from $D$ | **$P$ is a neutral precision control** — optional, reduces SE |
+
+: Complete path audit of the college earnings DAG in @fig-college-dag. {#tbl-path-audit}
+
+### Simulating Six Regression Specifications in R
+
+Let us simulate $N = 2{,}000$ workers from @fig-college-dag where the **true total causal return to college is exactly +12.0** ($12,000/year):
+
+$$
+\begin{aligned}
+X_i &\sim \mathcal{N}(0, 1), \qquad P_i \sim \mathcal{N}(0, 1) && \text{(pre-treatment SES and skill)} \\
+D_i &\sim \text{Bernoulli}\!\left(\text{logit}^{-1}(1.3\,X_i)\right) && \text{(college graduation)} \\
+M_i &= 1.2\,D_i + 0.5\,X_i + \nu_i, \quad \nu_i \sim \mathcal{N}(0, 0.8^2) && \text{(occupation skill mediator)} \\
+Y_i &= 40 + 4.8\,D_i + 6.0\,M_i + 6.0\,X_i + 7.5\,P_i + \varepsilon_i, \quad \varepsilon_i \sim \mathcal{N}(0, 4^2) && \text{(annual earnings, \$1,000s)} \\
+C_i &= \mathbb{1}(0.8\,D_i + 0.14\,(Y_i - 45) + \omega_i > 1.0) && \text{(executive promotion collider)}
+\end{aligned}
+$$
+
+Notice that substituting $M_i$ into $Y_i$ confirms the exact total causal effect of $D_i$ on $Y_i$: $4.8 + 6.0(1.2) = \mathbf{+12.0}$.
+
+We now fit **six specifications**—both in a single sample ($N = 2{,}000$) and across **500 Monte Carlo studies**—to compare every control choice (@fig-kitchen-sink).
+
+```{r}
+#| label: sim-kitchen-sink
+
+set.seed(2026)
+
+sim_college_once <- function(n = 2000) {
+  x <- rnorm(n)
+  p <- rnorm(n)
+  d <- rbinom(n, 1, plogis(1.3 * x))
+  m <- 1.2 * d + 0.5 * x + rnorm(n, 0, 0.8)
+  y <- 40 + 4.8 * d + 6.0 * m + 6.0 * x + 7.5 * p + rnorm(n, 0, 4.0)
+  c_prom <- as.integer(0.8 * d + 0.14 * (y - 45) + rnorm(n, 0, 0.6) > 1.0)
+  tibble(x = x, p = p, d = d, m = m, y = y, c_prom = c_prom)
+}
+
+# Single study
+df_one <- sim_college_once(2000)
+
+specs <- list(
+  "1. Naive (no controls)"                = y ~ d,
+  "2. Good control (+ X)"                 = y ~ d + x,
+  "3. Good + Precision (+ X + P)"         = y ~ d + x + p,
+  "4. Good + Mediator (+ X + M)"          = y ~ d + x + m,
+  "5. Good + Collider (+ X + C)"          = y ~ d + x + c_prom,
+  "6. Kitchen-sink (+ X + P + M + C)"     = y ~ d + x + p + m + c_prom
+)
+
+one_study_tbl <- bind_rows(lapply(names(specs), function(nm) {
+  fit <- lm(specs[[nm]], data = df_one)
+  est <- coef(fit)["d"]
+  se  <- summary(fit)$coefficients["d", "Std. Error"]
+  tibble(
+    Spec   = nm,
+    Est    = est,
+    SE     = se,
+    CI_lo  = est - 1.96 * se,
+    CI_hi  = est + 1.96 * se,
+    Status = ifelse(grepl("Good control|Precision", nm), "Valid identification", "Biased")
+  )
+})) |>
+  mutate(Spec = factor(Spec, levels = rev(names(specs))))
+
+# 500-study Monte Carlo
+mc_specs <- bind_rows(lapply(1:500, function(r) {
+  df_r <- sim_college_once(2000)
+  tibble(
+    Spec = names(specs),
+    Est  = sapply(specs, function(fml) coef(lm(fml, data = df_r))["d"])
+  )
+}))
+
+mc_spec_tbl <- mc_specs |>
+  group_by(Spec) |>
+  summarise(
+    `Mean Est.` = round(mean(Est), 2),
+    `MC SD`     = round(sd(Est), 2),
+    `Bias`      = round(mean(Est) - 12.0, 2),
+    .groups     = "drop"
+  ) |>
+  mutate(Spec = factor(Spec, levels = names(specs))) |>
+  arrange(Spec)
+
+kable(mc_spec_tbl, align = c("l", "r", "r", "r"),
+      caption = "500-study Monte Carlo comparison of six control strategies (True total effect = +12.00k).")
+```
+
+```{r}
+#| label: fig-kitchen-sink
+#| fig-cap: "The kitchen-sink regression trap across 6 model specifications (True total college return = +12.0k). Panel A plots single-sample estimates and 95% confidence intervals (N = 2,000). Panel B overlays 500-study Monte Carlo sampling distributions: controlling for X alone is unbiased, adding precision control P keeps zero bias while dramatically tightening the spread, and dumping all variables into a kitchen-sink model produces a tightly clustered—and severely wrong—estimate."
+#| fig-width: 10.5
+#| fig-height: 4.9
+
+p_forest <- ggplot(one_study_tbl, aes(x = Est, y = Spec, color = Status, shape = Status)) +
+  geom_vline(xintercept = 12, linetype = "dashed", color = col_indigo, linewidth = 0.85) +
+  geom_errorbarh(aes(xmin = CI_lo, xmax = CI_hi), height = 0.22, linewidth = 0.9) +
+  geom_point(size = 3.2) +
+  geom_text(aes(label = sprintf("%+.1f", Est)), vjust = -0.9, size = 3.0, fontface = "bold", show.legend = FALSE) +
+  annotate("label", x = 12.6, y = 1.25, label = "True total\neffect = +12", hjust = 0,
+           size = 2.9, fontface = "bold", color = col_indigo, fill = "white", label.size = 0.25) +
+  scale_color_manual(values = c("Valid identification" = col_jade, "Biased" = col_vermilion)) +
+  scale_shape_manual(values = c("Valid identification" = 16, "Biased" = 17)) +
+  coord_cartesian(xlim = c(0, 24.5)) +
+  labs(
+    title = "A. Single sample (N = 2,000, 95% CI)",
+    subtitle = "Only specs 2 and 3 recover +12.0k",
+    x = "Estimated college return ($1,000s / year)",
+    y = NULL
+  ) +
+  theme_book
+
+short_labels <- c(
+  "3. Good + Precision (+ X + P)"     = "3. Good + Precision (+X+P)",
+  "2. Good control (+ X)"             = "2. Good control (+X)",
+  "1. Naive (no controls)"            = "1. Naive (no controls)",
+  "6. Kitchen-sink (+ X + P + M + C)" = "6. Kitchen-sink (all vars)"
+)
+
+mc_plot_df <- mc_specs |>
+  filter(Spec %in% names(short_labels)) |>
+  mutate(Spec = factor(short_labels[Spec], levels = unname(short_labels)))
+
+p_mc_dag <- ggplot(mc_plot_df, aes(x = Est, fill = Spec, color = Spec, linetype = Spec)) +
+  geom_density(alpha = 0.28, linewidth = 0.85) +
+  geom_vline(xintercept = 12, linetype = "dashed", color = col_indigo, linewidth = 0.9) +
+  scale_fill_manual(values = c(
+    "3. Good + Precision (+X+P)" = col_jade,
+    "2. Good control (+X)"       = col_indigo,
+    "1. Naive (no controls)"     = col_gold,
+    "6. Kitchen-sink (all vars)" = col_vermilion
+  )) +
+  scale_color_manual(values = c(
+    "3. Good + Precision (+X+P)" = col_jade,
+    "2. Good control (+X)"       = col_indigo,
+    "1. Naive (no controls)"     = col_gold,
+    "6. Kitchen-sink (all vars)" = col_vermilion
+  )) +
+  scale_linetype_manual(values = c(
+    "3. Good + Precision (+X+P)" = "solid",
+    "2. Good control (+X)"       = "longdash",
+    "1. Naive (no controls)"     = "dotdash",
+    "6. Kitchen-sink (all vars)" = "dotted"
+  )) +
+  labs(
+    title = "B. 500-study sampling distributions",
+    subtitle = "Precision control P shrinks SD; kitchen-sink is precisely wrong",
+    x = "Estimated college return ($1,000s / year)",
+    y = "Density"
+  ) +
+  theme_book +
+  theme(legend.text = element_text(size = 8.5)) +
+  guides(fill = guide_legend(nrow = 2), color = guide_legend(nrow = 2), linetype = guide_legend(nrow = 2))
+
+p_forest + p_mc_dag + plot_layout(widths = c(1.05, 1.0))
+```
+
+Look closely at the contrast between Models 2, 3, and 6 in @fig-kitchen-sink:
+
+- **Model 2 (`+ X`):** Blocks the confounder backdoor path and recovers **+`r sprintf("%.2f", mc_spec_tbl[["Mean Est."]][2])`k** (virtually zero bias), with Monte Carlo SD = `r sprintf("%.2f", mc_spec_tbl[["MC SD"]][2])`.
+- **Model 3 (`+ X + P`):** Adding the neutral pre-treatment outcome predictor $P$ keeps zero bias (**+`r sprintf("%.2f", mc_spec_tbl[["Mean Est."]][3])`k**) while cutting the standard deviation sharply from `r sprintf("%.2f", mc_spec_tbl[["MC SD"]][2])` down to **`r sprintf("%.2f", mc_spec_tbl[["MC SD"]][3])`**!
+- **Model 6 (Kitchen-sink):** Including $M$ and $C$ alongside $X$ and $P$ collapses the estimate to **+`r sprintf("%.2f", mc_spec_tbl[["Mean Est."]][6])`k**—a bias of **`r sprintf("%+.2f", mc_spec_tbl$Bias[6])`k**—with a deceptively narrow confidence interval that makes a wrong answer look statistically precise.
+
+### A Desk Reference for Choosing Controls
+
+Drawing on Cinelli, Forney, and Pearl (2024), applied researchers can classify candidate control variables into three practical buckets:
+
+| Control type | Role in the DAG | Effect on bias | Effect on precision (SE) | Recommendation |
+|:---|:---|:---|:---|:---|
+| **Good control** | Blocks an open backdoor path (confounder $X$) | Removes bias | May slightly increase SE | **Always include** |
+| **Neutral precision control** | Pre-treatment predictor of $Y$ only ($P \to Y$) | Leaves bias unchanged | **Shrinks SE** (higher power) | **Include when available** |
+| **Bad control (Mediator)** | Post-treatment channel on $D \to M \to Y$ | **Creates overcontrol bias** | Misleadingly tight SE | **Exclude** (for total effect) |
+| **Bad control (Collider)** | Common effect $D \to C \leftarrow Y$ (or its descendant) | **Creates collider bias** | Misleadingly tight SE | **Exclude** |
+
+: Practical classification of control variables for applied regression (adapted from Cinelli, Forney, & Pearl, 2024). {#tbl-control-taxonomy}
+
+## When DAGs Are Not Enough: Unobserved Confounding and the Road Ahead
+
+What if an important confounder on a backdoor path—such as innate motivation, unobserved ability, or family wealth ($U$)—is **missing from your dataset**? A DAG cannot magically manufacture data you did not collect. Instead, drawing the dashed circle $U$ on your diagram forces honesty: **the backdoor criterion cannot be satisfied by regression or matching alone** (@fig-unobserved-bridge).
+
+```{r}
+#| label: fig-unobserved-bridge
+#| fig-cap: "When an unobserved confounder U opens a backdoor path (Panel A), controlling for observed variables cannot close it. Parts II and III of this book introduce two complementary routes to identification: cutting the U -> D arrow via randomization (Part II) or exploiting exogenous variation such as an instrumental variable Z (Panel B) and other quasi-experimental designs (Part III)."
+#| fig-width: 9.8
+#| fig-height: 3.9
+
+# Panel A: Unobserved confounder
+n_u <- tibble(
+  label = c("U", "D", "Y"),
+  x = c(1.5, 0.35, 2.65), y = c(1.95, 0.55, 0.55),
+  y_sub = c(2.42, 0.08, 0.08),
+  sub = c("Unobserved\nability", "College", "Earnings"),
+  fill = c("white", "#EBF2F7", "#EBF5F1"),
+  border = c(col_vermilion, col_indigo, col_jade),
+  tcol = c(col_vermilion, col_indigo, col_jade),
+  ring = c("dashed", "solid", "solid")
+)
+e_u <- trim_edges(tibble(
+  x = c(1.5, 1.5, 0.35), y = c(1.95, 1.95, 0.55),
+  xend = c(0.35, 2.65, 2.65), yend = c(0.55, 0.55, 0.55),
+  col = c(col_vermilion, col_vermilion, col_jade),
+  lty = c("dashed", "dashed", "solid")
+), r_start = 0.34, r_end = 0.38)
+
+p_unobs <- ggplot() +
+  geom_segment(data = e_u, aes(x = xs, y = ys, xend = xe, yend = ye, color = col, linetype = lty),
+               linewidth = 1.05, arrow = arrow(length = unit(0.20, "cm"), type = "closed"), show.legend = FALSE) +
+  geom_point(data = filter(n_u, ring == "solid"),
+             aes(x = x, y = y, fill = fill, color = border), shape = 21, size = 14, stroke = 1.2, show.legend = FALSE) +
+  geom_point(data = filter(n_u, ring == "dashed"),
+             aes(x = x, y = y), shape = 21, size = 14, stroke = 1.2, fill = "#FFFDFB", color = col_vermilion) +
+  geom_text(data = n_u, aes(x = x, y = y, label = label, color = tcol), fontface = "bold", size = 4.2, show.legend = FALSE) +
+  geom_text(data = n_u, aes(x = x, y = y_sub, label = sub), size = 2.9, color = "#5C5752", lineheight = 1.05) +
+  annotate("label", x = 1.5, y = -0.35, label = "Unobserved backdoor -> OLS is biased",
+           size = 2.85, fontface = "bold", color = col_vermilion, fill = "#FFFBF7", label.size = 0.3) +
+  scale_color_identity() + scale_fill_identity() + scale_linetype_identity() +
+  coord_fixed(xlim = c(-0.2, 3.2), ylim = c(-0.75, 2.75)) +
+  labs(title = "A. The limit of observed controls", subtitle = "U cannot be conditioned on because it is unmeasured") +
+  theme_void(base_size = 11) +
+  theme(
+    plot.background = element_rect(fill = "#FFFBF7", color = "#D8D0C5", linewidth = 0.5),
+    plot.title      = element_text(face = "bold", size = 11, color = "#262422", hjust = 0.5, margin = margin(t = 6)),
+    plot.subtitle   = element_text(size = 8.8, color = "#5C5752", hjust = 0.5, margin = margin(t = 2, b = 4)),
+    plot.margin     = margin(4, 6, 4, 6)
+  )
+
+# Panel B: Instrumental variable preview
+n_iv <- tibble(
+  label = c("Z", "U", "D", "Y"),
+  x = c(-0.55, 1.75, 0.70, 2.80), y = c(0.55, 1.95, 0.55, 0.55),
+  y_sub = c(0.06, 2.42, 0.08, 0.08),
+  sub = c("Instrument\n(Part III)", "Unobserved\nability", "College", "Earnings"),
+  fill = c("#FBF3E2", "#FFFDFB", "#EBF2F7", "#EBF5F1"),
+  border = c(col_gold, col_vermilion, col_indigo, col_jade),
+  tcol = c(col_gold, col_vermilion, col_indigo, col_jade)
+)
+e_iv <- trim_edges(tibble(
+  x = c(-0.55, 1.75, 1.75, 0.70), y = c(0.55, 1.95, 1.95, 0.55),
+  xend = c(0.70, 0.70, 2.80, 2.80), yend = c(0.55, 0.55, 0.55, 0.55),
+  col = c(col_gold, col_vermilion, col_vermilion, col_jade),
+  lty = c("solid", "dashed", "dashed", "solid")
+), r_start = 0.34, r_end = 0.38)
+
+p_iv <- ggplot() +
+  geom_segment(data = e_iv, aes(x = xs, y = ys, xend = xe, yend = ye, color = col, linetype = lty),
+               linewidth = 1.05, arrow = arrow(length = unit(0.20, "cm"), type = "closed"), show.legend = FALSE) +
+  geom_point(data = n_iv, aes(x = x, y = y, fill = fill, color = border), shape = 21, size = 14, stroke = 1.2, show.legend = FALSE) +
+  geom_text(data = n_iv, aes(x = x, y = y, label = label, color = tcol), fontface = "bold", size = 4.2, show.legend = FALSE) +
+  geom_text(data = n_iv, aes(x = x, y = y_sub, label = sub), size = 2.9, color = "#5C5752", lineheight = 1.05) +
+  annotate("label", x = 1.15, y = -0.35, label = "Preview of Part III: quasi-experimental designs",
+           size = 2.85, fontface = "bold", color = col_jade, fill = "#FFFBF7", label.size = 0.3) +
+  scale_color_identity() + scale_fill_identity() + scale_linetype_identity() +
+  coord_fixed(xlim = c(-1.15, 3.35), ylim = c(-0.75, 2.75)) +
+  labs(title = "B. Overcoming unobserved confounding", subtitle = "Use exogenous variation (Z -> D), panels, DiD, or RDD") +
+  theme_void(base_size = 11) +
+  theme(
+    plot.background = element_rect(fill = "#FFFBF7", color = "#D8D0C5", linewidth = 0.5),
+    plot.title      = element_text(face = "bold", size = 11, color = "#262422", hjust = 0.5, margin = margin(t = 6)),
+    plot.subtitle   = element_text(size = 8.8, color = "#5C5752", hjust = 0.5, margin = margin(t = 2, b = 4)),
+    plot.margin     = margin(4, 6, 4, 6)
+  )
+
+p_unobs + p_iv + plot_layout(widths = c(0.92, 1.15))
+```
+
+This limitation sets up the roadmap for the rest of this textbook:
+
+- **Part II (Chapters 4–6):** First, we study how **Randomized Controlled Trials** physically cut incoming arrows into $D$, and how **Regression, Matching, and Weighting** close observed backdoors when all confounders are measured.
+- **Part III (Chapters 7–12):** When confounders are *unobserved*, applied economists and social scientists turn to **quasi-experimental designs**—Instrumental Variables, Fixed Effects, Difference-in-Differences, Synthetic Control, and Regression Discontinuity—to isolate clean variation in $D$ without observing $U$.
+
+## Chapter Summary
+
+- A **DAG** makes causal assumptions transparent before estimation; omitting an arrow asserts zero direct causal effect.
+- Every complex graph reduces to three junctions: **forks** (confounders—control to block bias), **chains** (mediators—do not control when targeting total effects), and **colliders** (common effects—never control, because conditioning opens a spurious path).
+- The **backdoor criterion** identifies the total causal effect whenever your control set contains no descendants of treatment and closes every backdoor path.
+- Throwing every available variable into a regression ("kitchen-sink" control) often destroys unbiased estimates by conditioning on mediators and colliders. When an unobserved confounder $U$ remains open, we must move beyond observed controls to experimental and quasi-experimental designs (Parts II and III).
+
+::: {.callout-tip}
+## Practice Exercises (Try It Yourself in R)
+1. **Strength of collider bias:** In `fig-three-sims`, make the elite firm even more selective by raising the hiring cutoff from `> 1.2` to `> 2.2`. How does the spurious negative slope between technical skill and social connections change?
+2. **Direct effect vs. total effect:** In `sim_college_once()`, verify that `coef(lm(y ~ d + x + m, data = df_one))["d"]` centers closely on **+4.8** (the direct effect) rather than **+12.0** (the total effect). Why does adding `m` isolate the direct path here?
+3. **Why precision controls help:** In `sim_college_once()`, increase the effect of pre-college skill $P$ on earnings from `7.5 * p` to `15 * p` and re-run Models 2 and 3 over 500 simulations. How much larger is the precision gain from adding $P$?
+4. **Draw your own DAG:** Pick a causal question from your own field (for example, neighborhood policing on crime, or minimum wages on employment). Write down one likely confounder ($X$), one post-treatment mediator ($M$), and one collider ($C$), and verify which variables satisfy the backdoor criterion.
+:::

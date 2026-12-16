@@ -1,37 +1,95 @@
 # Correlation Is Not Causation
 
-Every quantitative researcher has heard the warning that *correlation does not imply causation*. Yet knowing the slogan is different from seeing precisely why a correlation misleads us, how badly it can distort our conclusions, and what statistical conditions turn an observed association into a credible causal estimate.
+Every quantitative researcher hears early on that correlation does not imply causation. Knowing the slogan, however, is different from seeing why an observed association misleads us, how severely it can distort policy decisions, and what conditions turn an observed difference into a credible causal estimate.
 
-In this opening chapter, we formalize causal effects using the **potential outcomes framework**, derive the **selection bias decomposition**, and use R simulations to watch a helpful intervention appear harmful under self-selection—and recover its true causal effect under randomization.
+In this opening chapter, we separate causal questions from descriptive and predictive tasks, introduce **potential outcomes**, derive the **selection bias decomposition**, walk through a small hand calculation, and run R simulations showing how self-selection flips the sign of a beneficial program while randomization recovers the true effect.
 
-## A Deceptively Simple Question
+```{r}
+#| label: setup-ch1
+#| include: false
 
-Suppose a university offers an optional, free semester-long tutoring program for an introductory statistics course. At the end of the term, an administrator compares final exam scores between students who attended tutoring and students who did not, and discovers a surprise: **tutored students scored lower on average than untutored students.**
+library(dplyr)
+library(tidyr)
+library(tibble)
+library(ggplot2)
+library(patchwork)
+library(scales)
+library(knitr)
+
+# Shared Korean Dancheong palette
+col_indigo    <- "#1D4E78"
+col_vermilion <- "#C94A38"
+col_jade      <- "#24826A"
+col_gold      <- "#D0901A"
+
+theme_book <- theme_minimal(base_size = 11) +
+  theme(
+    plot.background  = element_rect(fill = "#FFFBF7", color = NA),
+    panel.background = element_rect(fill = "white", color = NA),
+    panel.border     = element_rect(fill = NA, color = "#D8D0C5", linewidth = 0.5),
+    panel.grid.minor = element_blank(),
+    plot.title       = element_text(face = "bold", size = 11.5, color = "#262422"),
+    plot.subtitle    = element_text(size = 9.5, color = "#5C5752"),
+    legend.position  = "bottom",
+    legend.title     = element_blank()
+  )
+```
+
+## Three Questions Data Can Answer
+
+Empirical work in economics and the social sciences usually falls into one of three tasks: **description**, **prediction**, or **causal inference**. Confusing these tasks is a primary source of bad policy advice.
+
+| Task | Core question | Typical social-science example | What makes an answer good? |
+|:---|:---|:---|:---|
+| **Description** | What does the world look like? | What is the wage gap between college graduates and non-graduates in 2026? | Accurate measurement and a representative sample. |
+| **Prediction** | What is $Y$ likely to be given $X$? | Which incoming students have a high risk of dropping out next semester? | Low out-of-sample forecast error (correlation is useful here). |
+| **Causal inference** | What happens to $Y$ if we *intervene* to change $D$? | By how many points would mandatory tutoring raise exam scores? | A credible counterfactual for what would have happened without the intervention. |
+
+: Comparing descriptive, predictive, and causal questions in applied research. {#tbl-three-tasks}
+
+In a predictive problem, a strong correlation is an asset. If attending tutoring strongly predicts low exam scores, an early-warning algorithm can still flag tutored students as needing academic support. In a causal problem, treating that same correlation as an effect of the program leads straight to the wrong policy decision.
+
+## A Deceptively Simple Policy Puzzle
+
+Suppose a university offers an optional, free semester-long tutoring program for an introductory statistics course. At the end of the term, an administrator compares final exam scores between students who attended tutoring and students who did not, and finds a surprise: **tutored students scored lower on average than untutored students.**
 
 Should the university cancel the tutoring program?
 
-Before jumping to a conclusion, pause and ask *who* chose to sign up for tutoring. Students who already felt comfortable with math rarely give up two hours a week for extra help; students who struggled on earlier quizzes are far more likely to enroll. Even if tutoring genuinely boosts every participant's score by 8 points, tutored students started further behind. Comparing the two groups mixes the **causal effect of tutoring** with **pre-existing differences between students**.
+Before answering, ask *who* signed up for tutoring. Students who already feel comfortable with math rarely give up two hours a week for extra review, whereas students who struggled on earlier quizzes enroll at high rates. Even if tutoring raises every participant's score by 8 points, tutored students started further behind. A raw comparison between the two groups mixes the **causal effect of tutoring** with **pre-existing differences between students**.
 
 ## Potential Outcomes and the Fundamental Problem
 
-To separate the effect of a treatment from pre-existing differences, causal inference uses the **potential outcomes framework** (associated with Jerzy Neyman and Donald Rubin).
+To separate a treatment's effect from pre-existing differences, causal inference uses the **potential outcomes framework** developed by Jerzy Neyman and Donald Rubin.
 
-For each student $i \in \{1, \dots, N\}$, let $D_i \in \{0, 1\}$ indicate whether student $i$ received tutoring ($D_i = 1$) or did not ($D_i = 0$). Every student has **two potential outcomes**:
+For each student $i \in \{1, \dots, N\}$, let $D_i \in \{0, 1\}$ denote treatment status ($D_i = 1$ if student $i$ attends tutoring, and $D_i = 0$ if not). Every student has **two potential outcomes**:
 
 - $Y_i(1)$: the final exam score student $i$ *would* earn if they attended tutoring.
 - $Y_i(0)$: the final exam score student $i$ *would* earn if they did not attend tutoring.
 
-The **individual causal effect** of tutoring for student $i$ is the difference between these two potential outcomes:
+The **individual causal effect** of tutoring for student $i$ is the difference between those two potential outcomes:
 
 $$\tau_i = Y_i(1) - Y_i(0)$$
 
-Across a population of students, the primary summary target is the **Average Treatment Effect (ATE)**:
+Where:
+
+- $\tau_i$ is the true causal effect for individual $i$.
+- $Y_i(1)$ is student $i$'s outcome in the treated state.
+- $Y_i(0)$ is student $i$'s outcome in the untreated state.
+
+Across a population of students, a primary summary target is the **Average Treatment Effect (ATE)**:
 
 $$\text{ATE} = E[\tau_i] = E[Y_i(1) - Y_i(0)] = E[Y_i(1)] - E[Y_i(0)]$$
 
-Why can we not simply compute $\tau_i$ directly from a spreadsheet? Because for every real person, we only ever observe **one** of the two potential outcomes—the one corresponding to the treatment they actually received. We write the observed outcome $Y_i$ via the **switching equation**:
+Where $E[\cdot]$ denotes the population average (expectation) across all students $i$.
+
+In real data, we never see both $Y_i(1)$ and $Y_i(0)$ for the same person at the same time. We observe only the potential outcome matching the treatment student $i$ actually received, linked through the **switching equation**:
 
 $$Y_i = D_i Y_i(1) + (1 - D_i) Y_i(0)$$
+
+Where:
+
+- When $D_i = 1$, the second term vanishes and $Y_i = Y_i(1)$.
+- When $D_i = 0$, the first term vanishes and $Y_i = Y_i(0)$.
 
 | Student $i$ | Attended Tutoring ($D_i$) | Potential Score if Tutored $Y_i(1)$ | Potential Score if Not Tutored $Y_i(0)$ | Observed Score $Y_i$ | True Individual Effect $\tau_i$ |
 |:---:|:---:|:---:|:---:|:---:|:---:|
@@ -40,13 +98,78 @@ $$Y_i = D_i Y_i(1) + (1 - D_i) Y_i(0)$$
 | 3 | 0 (No) | ? *(unobserved)* | 88 | 88 | ? |
 | 4 | 0 (No) | ? *(unobserved)* | 82 | 82 | ? |
 
-: The missing-data structure of causal inference. For each student, the counterfactual outcome marked `?` is never observed. {#tbl-counterfactual}
+: The missing-data structure of causal inference. For every student, the counterfactual outcome marked `?` is unobserved. {#tbl-counterfactual}
 
-Paul Holland (1986) called this the **Fundamental Problem of Causal Inference**: we can never observe both $Y_i(1)$ and $Y_i(0)$ for the same individual at the same time. Causal inference is therefore a missing-data problem—we must use data from other units to approximate the unobserved counterfactual.
+Paul Holland (1986) called this the **Fundamental Problem of Causal Inference**: for any single unit, at least half of the potential outcomes table is permanently missing. @fig-gods-eye-view illustrates this contrast on 16 simulated students.
+
+```{r}
+#| label: fig-gods-eye-view
+#| fig-cap: "What nature knows versus what the researcher observes for 16 simulated students. Panel A displays both potential outcomes for every student, revealing a uniform +8-point causal lift from tutoring. Panel B hides each student's unobserved counterfactual, leaving only one observed point per student—and because weaker students self-selected into tutoring, observed tutored scores sit below observed untutored scores."
+#| fig-width: 10
+#| fig-height: 5.0
+
+set.seed(2026)
+mini_df <- tibble(
+  student_num = 1:16,
+  prior_prep  = seq(-1.6, 1.6, length.out = 16) + rnorm(16, 0, 0.15)
+) |>
+  mutate(
+    y0      = 74 + 9 * prior_prep + rnorm(16, 0, 2.2),
+    y1      = y0 + 8,
+    p_tutor = plogis(-0.1 - 1.7 * prior_prep),
+    treated = rbinom(16, 1, p_tutor),
+    y_obs   = ifelse(treated == 1, y1, y0),
+    y_miss  = ifelse(treated == 1, y0, y1),
+    student = factor(paste0("S", sprintf("%02d", rank(y0))),
+                     levels = paste0("S", sprintf("%02d", 1:16)))
+  )
+
+p_nature <- ggplot(mini_df, aes(y = student)) +
+  geom_segment(aes(x = y0, xend = y1, yend = student),
+               color = col_jade, linewidth = 0.85,
+               arrow = arrow(length = unit(0.14, "cm"), type = "closed")) +
+  geom_point(aes(x = y0, color = "Untreated potential Y(0)"), size = 2.6, shape = 16) +
+  geom_point(aes(x = y1, color = "Treated potential Y(1)"), size = 2.6, shape = 17) +
+  scale_color_manual(values = c("Untreated potential Y(0)" = col_indigo,
+                                "Treated potential Y(1)"   = col_vermilion)) +
+  coord_cartesian(xlim = c(52, 102)) +
+  labs(
+    title = "A. Nature's view (both counterfactuals known)",
+    subtitle = "Every student gains +8 points (jade arrows)",
+    x = "Exam score",
+    y = "Student (ordered by baseline score)"
+  ) +
+  theme_book
+
+p_researcher <- ggplot(mini_df, aes(y = student)) +
+  geom_segment(aes(x = y_obs, xend = y_miss, yend = student),
+               color = "#C9C1B8", linetype = "dotted", linewidth = 0.65) +
+  geom_point(aes(x = y_miss), color = "#B5ACA2", fill = "white",
+             shape = 21, size = 2.4, stroke = 0.7) +
+  geom_point(aes(x = y_obs,
+                 color = ifelse(treated == 1, "Observed: Tutored (D = 1)", "Observed: Not tutored (D = 0)"),
+                 shape = ifelse(treated == 1, "Observed: Tutored (D = 1)", "Observed: Not tutored (D = 0)")),
+             size = 2.9) +
+  scale_color_manual(values = c("Observed: Not tutored (D = 0)" = col_indigo,
+                                "Observed: Tutored (D = 1)"     = col_vermilion)) +
+  scale_shape_manual(values = c("Observed: Not tutored (D = 0)" = 16,
+                                "Observed: Tutored (D = 1)"     = 17)) +
+  coord_cartesian(xlim = c(52, 102)) +
+  labs(
+    title = "B. Researcher's view (counterfactuals hidden)",
+    subtitle = "Open gray dots are missing; filled dots show only observed Y",
+    x = "Exam score",
+    y = NULL
+  ) +
+  theme_book
+
+(p_nature + p_researcher) +
+  plot_layout(widths = c(1.05, 1.0))
+```
 
 ## Why Naive Comparisons Lie: Selection Bias
 
-Because we cannot see both potential outcomes for any single student, the most natural instinct is to compute the **naive difference in means** between treated and untreated students:
+Because we cannot compute $\tau_i$ directly for each student, the most common shortcut is the **naive difference in means** between treated and untreated students:
 
 $$\hat{\Delta}_{\text{naive}} = E[Y_i \mid D_i = 1] - E[Y_i \mid D_i = 0]$$
 
@@ -61,55 +184,76 @@ E[Y_i \mid D_i = 1] - E[Y_i \mid D_i = 0]
 \end{aligned}
 $$
 
+Where:
+
+- $E[Y_i(1) - Y_i(0) \mid D_i = 1]$ is the **Average Treatment Effect on the Treated (ATT)**: how much tutoring actually raised scores among the students who attended.
+- $E[Y_i(0) \mid D_i = 1]$ is the **unobserved counterfactual** average score that tutored students *would* have earned had they skipped tutoring.
+- $E[Y_i(0) \mid D_i = 0]$ is the observed average score of untutored students.
+- $E[Y_i(0) \mid D_i = 1] - E[Y_i(0) \mid D_i = 0]$ is the **selection bias**: the pre-existing baseline gap between the two groups in the absence of treatment.
+
 ::: {.callout-important}
 ## Key Intuition: Reading the Selection Bias Term
-The **selection bias** term, $E[Y_i(0) \mid D_i = 1] - E[Y_i(0) \mid D_i = 0]$, compares what the two groups *would have scored without tutoring*.
+The selection bias term compares what the two groups *would have scored without tutoring*.
 
-- If struggling students are more likely to seek tutoring, then $E[Y_i(0) \mid D_i = 1] < E[Y_i(0) \mid D_i = 0]$, creating **negative selection bias**.
-- When negative selection bias is larger in magnitude than the true treatment benefit ($\text{ATT} > 0$), the naive comparison flips sign and makes a beneficial program look harmful.
+- If struggling students enroll at higher rates, then $E[Y_i(0) \mid D_i = 1] < E[Y_i(0) \mid D_i = 0]$, creating **negative selection bias**.
+- If motivated or high-achieving students enroll at higher rates (for example, in an optional exam-prep seminar), then $E[Y_i(0) \mid D_i = 1] > E[Y_i(0) \mid D_i = 0]$, creating **positive selection bias**.
+- Whenever negative selection bias exceeds the true treatment benefit ($\text{ATT} > 0$) in magnitude, the naive difference flips sign and makes a helpful program look harmful.
 :::
+
+### Step-by-Step Numeric Walkthrough
+
+Before simulating 1,000 students in R, check the algebra on the four students from @tbl-counterfactual—now imagining we can peek behind the curtain at both $Y_i(0)$ and $Y_i(1)$:
+
+| Student $i$ | $D_i$ | $Y_i(1)$ | $Y_i(0)$ | Observed $Y_i$ | True $\tau_i = Y_i(1) - Y_i(0)$ |
+|:---:|:---:|:---:|:---:|:---:|:---:|
+| 1 | 1 | 78 | 70 | 78 | +8 |
+| 2 | 1 | 72 | 64 | 72 | +8 |
+| 3 | 0 | 96 | 88 | 88 | +8 |
+| 4 | 0 | 90 | 82 | 82 | +8 |
+
+: Complete potential outcomes for four students used in the hand calculation. {#tbl-hand-calc}
+
+Compute each component directly:
+
+1. **Naive difference in means:** Tutored average is $(78 + 72)/2 = 75$; untutored average is $(88 + 82)/2 = 85$. Thus $\hat{\Delta}_{\text{naive}} = 75 - 85 = -10$ points.
+2. **True ATT:** Among the two tutored students, the true average gain is $(8 + 8)/2 = +8$ points.
+3. **Selection bias:** Without tutoring, the tutored group would have averaged $(70 + 64)/2 = 67$, whereas the untutored group averaged $(88 + 82)/2 = 85$. Thus $\text{Selection bias} = 67 - 85 = -18$ points.
+4. **Exact check:** $\text{ATT} + \text{Selection bias} = (+8) + (-18) = -10 = \hat{\Delta}_{\text{naive}}$.
+
+A positive +8-point program looks like a -10-point disaster solely because the two groups differed by -18 points before tutoring even began.
 
 ## Watching Selection Bias Happen in R
 
-Simulation is one of the best learning tools in causal inference because we play the role of nature: we generate *both* potential outcomes $Y_i(0)$ and $Y_i(1)$, know the exact true causal effect, and observe what happens when students self-select into treatment.
+Simulation lets us play the role of nature: we specify the exact data generating process (DGP), generate *both* $Y_i(0)$ and $Y_i(1)$, and watch how observational self-selection distorts naive comparisons.
 
-Let us simulate $N = 1{,}000$ students in R where:
+We simulate $N = 1{,}000$ students from the following DGP:
 
-- Every student has a baseline **prior preparation score** $Z_i \sim \mathcal{N}(0, 1)$.
-- Without tutoring, their exam score is $Y_i(0) = 74 + 10 Z_i + \varepsilon_i$, with $\varepsilon_i \sim \mathcal{N}(0, 5^2)$.
-- The **true causal effect** of tutoring is **exactly +8 points** for every student: $Y_i(1) = Y_i(0) + 8$.
-- Students with *lower* prior preparation are much more likely to enroll in tutoring.
+$$
+\begin{aligned}
+Z_i &\sim \mathcal{N}(0, 1) && \text{(standardized prior preparation)} \\
+Y_i(0) &= 74 + 10 Z_i + \varepsilon_i, \quad \varepsilon_i \sim \mathcal{N}(0, 5^2) && \text{(baseline potential score)} \\
+Y_i(1) &= Y_i(0) + 8 && \text{(true constant effect: +8 points)} \\
+P(D_i = 1 \mid Z_i) &= \text{logit}^{-1}(-0.2 - 1.6 Z_i) && \text{(weaker students enroll more often)}
+\end{aligned}
+$$
 
 ```{r}
 #| label: simulate-selection-bias
-
-library(dplyr)
-library(ggplot2)
-library(patchwork)
-
-# Shared Korean Dancheong palette
-col_indigo    <- "#1D4E78"
-col_vermilion <- "#C94A38"
-col_jade      <- "#24826A"
-col_gold      <- "#D0901A"
 
 set.seed(2026)
 n <- 1000
 true_ate <- 8
 
 students <- tibble(
-  id = 1:n,
+  id         = 1:n,
   prior_prep = rnorm(n, mean = 0, sd = 1),
-  y0 = 74 + 10 * prior_prep + rnorm(n, mean = 0, sd = 5),
-  y1 = y0 + true_ate,
-  # Lower prior preparation sharply increases probability of attending tutoring
-  p_tutor = plogis(-0.2 - 1.6 * prior_prep),
-  treated = rbinom(n, size = 1, prob = p_tutor),
-  # Observed outcome via the switching equation
-  y_obs = ifelse(treated == 1, y1, y0)
+  y0         = 74 + 10 * prior_prep + rnorm(n, mean = 0, sd = 5),
+  y1         = y0 + true_ate,
+  p_tutor    = plogis(-0.2 - 1.6 * prior_prep),
+  treated    = rbinom(n, size = 1, prob = p_tutor),
+  y_obs      = ifelse(treated == 1, y1, y0)
 )
 
-# Compute exact decomposition quantities (possible only because we simulated Y0 and Y1!)
 naive_diff <- mean(students$y_obs[students$treated == 1]) -
               mean(students$y_obs[students$treated == 0])
 
@@ -118,24 +262,27 @@ true_att <- mean(students$y1[students$treated == 1] - students$y0[students$treat
 selection_bias <- mean(students$y0[students$treated == 1]) -
                   mean(students$y0[students$treated == 0])
 
-tibble(
+decomp_tbl <- tibble(
   Quantity = c(
     "Naive difference in means: E[Y | D=1] - E[Y | D=0]",
     "True ATT: E[Y(1) - Y(0) | D=1]",
     "Selection bias: E[Y(0) | D=1] - E[Y(0) | D=0]",
-    "Check (ATT + Selection bias)"
+    "Exact check: ATT + Selection bias"
   ),
-  Points = round(c(naive_diff, true_att, selection_bias, true_att + selection_bias), 2)
+  Points = sprintf("%+.2f", c(naive_diff, true_att, selection_bias, true_att + selection_bias))
 )
+
+kable(decomp_tbl, align = c("l", "r"),
+      caption = "Exact selection bias decomposition in the simulated tutoring study (N = 1,000).")
 ```
 
-Look closely at those numbers: tutoring raised every participant's exam score by **exactly +`r sprintf("%.2f", true_att)` points**, yet because lower-preparation students enrolled at much higher rates, the selection bias is **`r sprintf("%.2f", selection_bias)` points**. Adding them together produces a **negative naive difference of `r sprintf("%.2f", naive_diff)` points**!
+Tutoring raised every participant's exam score by **exactly +`r sprintf("%.2f", true_att)` points**, yet because lower-preparation students enrolled at much higher rates, the selection bias is **`r sprintf("%.2f", selection_bias)` points**. Adding the two terms produces a negative naive difference of **`r sprintf("%.2f", naive_diff)` points**.
 
-Visualizing both the naive comparison and the underlying relationship with prior preparation makes the hidden causal effect jump off the page (@fig-selection-bias).
+Visualizing both the raw group comparison and the relationship with prior preparation reveals the hidden causal lift (@fig-selection-bias).
 
 ```{r}
 #| label: fig-selection-bias
-#| fig-cap: "How selection bias reverses the apparent effect of tutoring. Panel A compares raw mean exam scores across treatment groups and misleadingly suggests that tutoring lowers scores. Panel B plots exam scores against prior preparation, revealing the true +8-point vertical lift of tutoring at every preparation level."
+#| fig-cap: "How selection bias reverses the apparent effect of tutoring. Panel A compares raw mean exam scores across treatment groups and suggests that tutoring lowers scores. Panel B plots exam scores against prior preparation, showing the true +8-point vertical lift of tutoring at every preparation level."
 #| fig-width: 10
 #| fig-height: 4.5
 
@@ -146,18 +293,6 @@ plot_df <- students |>
 group_means <- plot_df |>
   group_by(group) |>
   summarise(mean_y = mean(y_obs), se = sd(y_obs) / sqrt(n()), .groups = "drop")
-
-theme_book <- theme_minimal(base_size = 11) +
-  theme(
-    plot.background  = element_rect(fill = "#FFFBF7", color = NA),
-    panel.background = element_rect(fill = "white", color = NA),
-    panel.border     = element_rect(fill = NA, color = "#D8D0C5", linewidth = 0.5),
-    panel.grid.minor = element_blank(),
-    plot.title       = element_text(face = "bold", size = 11.5, color = "#262422"),
-    plot.subtitle    = element_text(size = 9.5, color = "#5C5752"),
-    legend.position  = "bottom",
-    legend.title     = element_blank()
-  )
 
 p_naive <- ggplot(plot_df, aes(x = group, y = y_obs, color = group, fill = group)) +
   geom_jitter(width = 0.14, alpha = 0.16, size = 1.4, show.legend = FALSE) +
@@ -174,7 +309,7 @@ p_naive <- ggplot(plot_df, aes(x = group, y = y_obs, color = group, fill = group
   coord_cartesian(xlim = c(0.65, 2.55), ylim = c(40, 112)) +
   labs(
     title = "A. Naive group comparison",
-    subtitle = sprintf("Apparent effect = %.2f points (wrong sign!)", naive_diff),
+    subtitle = sprintf("Apparent effect = %.2f points (wrong sign)", naive_diff),
     x = NULL,
     y = "Observed final exam score"
   ) +
@@ -204,27 +339,93 @@ p_confound <- ggplot(plot_df, aes(x = prior_prep, y = y_obs, color = group, shap
   theme(legend.position = "bottom")
 ```
 
-Notice what Panel B reveals immediately: the vermilion triangles (tutored students) cluster toward the *left* side of the horizontal axis (lower prior preparation), whereas the indigo circles (untutored students) cluster toward the *right* side. Once you compare students with the same prior preparation vertically, the vermilion line sits cleanly **+8 points above** the indigo line everywhere.
+In Panel B, vermilion triangles (tutored students) cluster toward the left (lower prior preparation), whereas indigo circles (untutored students) cluster toward the right. Comparing students vertically at the same prior preparation shows the vermilion line sitting cleanly **+8 points above** the indigo line everywhere.
+
+### Selection Bias Can Cut Either Way
+
+Selection bias does not only understate effects. In economics and sociology, **positive selection bias** is just as common: more motivated workers sign up for leadership fellowships, wealthier families enroll children in private enrichment programs, and healthier adults adopt preventive checkups. @fig-selection-directions holds the true +8-point effect fixed while varying only *who* selects into treatment.
+
+```{r}
+#| label: fig-selection-directions
+#| fig-cap: "Same true +8-point program under three assignment mechanisms (N = 4,000 each). Negative selection makes the program appear harmful, positive selection more than doubles its apparent benefit, and random assignment recovers the true +8-point lift."
+#| fig-width: 10
+#| fig-height: 4.3
+
+set.seed(2026)
+n_reg   <- 4000
+z_base  <- rnorm(n_reg)
+y0_base <- 74 + 10 * z_base + rnorm(n_reg, 0, 5)
+y1_base <- y0_base + 8
+
+regimes <- tibble(
+  regime = c("Negative selection\n(struggling students enroll)",
+             "Random assignment\n(coin-flip RCT)",
+             "Positive selection\n(stronger students enroll)"),
+  slope  = c(-1.6, 0.0, +1.6)
+)
+
+regime_summary <- regimes |>
+  rowwise() |>
+  mutate(
+    res = list({
+      d  <- rbinom(n_reg, 1, plogis(slope * z_base))
+      y  <- ifelse(d == 1, y1_base, y0_base)
+      tibble(
+        `True ATT`        = mean(y1_base[d == 1] - y0_base[d == 1]),
+        `Selection bias`  = mean(y0_base[d == 1]) - mean(y0_base[d == 0]),
+        `Naive estimate`  = mean(y[d == 1]) - mean(y[d == 0])
+      )
+    })
+  ) |>
+  unnest(res) |>
+  ungroup() |>
+  mutate(regime = factor(regime, levels = regimes$regime))
+
+regime_long <- regime_summary |>
+  pivot_longer(cols = c(`True ATT`, `Selection bias`, `Naive estimate`),
+               names_to = "Component", values_to = "Points") |>
+  mutate(Component = factor(Component, levels = c("True ATT", "Selection bias", "Naive estimate")))
+
+ggplot(regime_long, aes(x = Component, y = Points, fill = Component)) +
+  geom_hline(yintercept = 0, color = "#5C5752", linewidth = 0.5) +
+  geom_hline(yintercept = 8, linetype = "dashed", color = col_indigo, linewidth = 0.75) +
+  geom_col(width = 0.58, show.legend = FALSE) +
+  geom_text(aes(label = sprintf("%+.1f", Points),
+                vjust = ifelse(Points >= 0, -0.45, 1.35)),
+            size = 3.2, fontface = "bold", color = "#262422") +
+  facet_wrap(~ regime) +
+  scale_fill_manual(values = c("True ATT"       = col_jade,
+                               "Selection bias" = col_gold,
+                               "Naive estimate" = col_vermilion)) +
+  coord_cartesian(ylim = c(-17, 25)) +
+  labs(
+    title = "How Selection Direction Distorts the Same +8-Point Program",
+    subtitle = "Dashed blue line marks the true causal effect (+8 points)",
+    x = NULL,
+    y = "Exam points"
+  ) +
+  theme_book +
+  theme(axis.text.x = element_text(size = 8.8))
+```
 
 ## How Randomization Eliminates Selection Bias
 
-How do we eliminate selection bias in practice—even when confounders like motivation or study habits are hard to measure? The gold standard is **random assignment**.
+How can a researcher eliminate selection bias even when confounders such as motivation, family support, or study habits are unobserved? The benchmark solution is **random assignment**.
 
-When treatment $D_i$ is assigned by a coin flip independent of all student characteristics—written formally as
+When treatment $D_i$ is assigned independently of all student characteristics and potential outcomes—written formally as
 
 $$(Y_i(1), Y_i(0)) \perp\!\!\!\perp D_i$$
 
-—the two groups have the exact same distribution of potential outcomes in expectation:
+—treated and untreated students share the same distribution of baseline potential outcomes in expectation:
 
 $$E[Y_i(0) \mid D_i = 1] = E[Y_i(0) \mid D_i = 0] \implies \text{Selection bias} = 0$$
 
-Let us verify this in R by repeating our study **500 times** under two designs: (1) observational self-selection and (2) randomized assignment.
+And because random assignment also ensures $E[Y_i(1) - Y_i(0) \mid D_i = 1] = E[Y_i(1) - Y_i(0)]$, the simple difference in means is an unbiased estimator of the population **ATE**.
+
+Let us verify this property by repeating our study **500 times** in R under two designs: (1) observational self-selection and (2) randomized assignment (@fig-randomization-monte-carlo).
 
 ```{r}
-#| label: fig-randomization-monte-carlo
-#| fig-cap: "Sampling distributions of the simple difference-in-means estimator across 500 simulated studies (N = 1,000 per study). Under self-selection, estimates cluster far below zero even though the true causal effect is +8 points. Under random assignment, estimates center cleanly on the true +8-point effect."
-#| fig-width: 8.5
-#| fig-height: 4.3
+#| label: sim-randomization-monte-carlo
 
 set.seed(2026)
 n_sims <- 500
@@ -235,17 +436,17 @@ run_once <- function(n = 1000, true_ate = 8) {
   y1 <- y0 + true_ate
 
   # Design 1: Self-selection (observational)
-  d_obs <- rbinom(n, 1, plogis(-0.2 - 1.6 * z))
-  y_obs <- ifelse(d_obs == 1, y1, y0)
+  d_obs   <- rbinom(n, 1, plogis(-0.2 - 1.6 * z))
+  y_obs   <- ifelse(d_obs == 1, y1, y0)
   est_obs <- mean(y_obs[d_obs == 1]) - mean(y_obs[d_obs == 0])
 
   # Design 2: Random assignment (RCT)
-  d_rct <- rbinom(n, 1, 0.5)
-  y_rct <- ifelse(d_rct == 1, y1, y0)
+  d_rct   <- rbinom(n, 1, 0.5)
+  y_rct   <- ifelse(d_rct == 1, y1, y0)
   est_rct <- mean(y_rct[d_rct == 1]) - mean(y_rct[d_rct == 0])
 
   tibble(
-    Design = c("Observational (self-selection)", "Randomized experiment (RCT)"),
+    Design   = c("Observational (self-selection)", "Randomized experiment (RCT)"),
     Estimate = c(est_obs, est_rct)
   )
 }
@@ -255,24 +456,34 @@ sim_results <- bind_rows(lapply(seq_len(n_sims), \(.) run_once()))
 sim_summary <- sim_results |>
   group_by(Design) |>
   summarise(
-    Mean_Est = round(mean(Estimate), 2),
-    SD_Est   = round(sd(Estimate), 2),
-    Bias     = round(mean(Estimate) - 8, 2),
-    .groups  = "drop"
+    `Mean Estimate` = round(mean(Estimate), 2),
+    `SD`            = round(sd(Estimate), 2),
+    `Bias`          = round(mean(Estimate) - 8, 2),
+    .groups         = "drop"
   )
 
-sim_summary
+kable(sim_summary, align = c("l", "r", "r", "r"),
+      caption = "Monte Carlo performance across 500 simulated studies (True ATE = +8.00 points).")
+```
 
-ggplot(sim_results, aes(x = Estimate, fill = Design, color = Design)) +
+```{r}
+#| label: fig-randomization-monte-carlo
+#| fig-cap: "Sampling distributions of the simple difference-in-means estimator across 500 simulated studies (N = 1,000 per study). Under self-selection, estimates cluster far below zero even though the true causal effect is +8 points. Under random assignment, estimates center tightly on the true +8-point effect."
+#| fig-width: 8.8
+#| fig-height: 4.4
+
+ggplot(sim_results, aes(x = Estimate, fill = Design, color = Design, linetype = Design)) +
   geom_density(alpha = 0.35, linewidth = 0.9) +
   geom_vline(xintercept = 0, linetype = "dotted", color = "#5C5752", linewidth = 0.7) +
   geom_vline(xintercept = 8, linetype = "dashed", color = col_indigo, linewidth = 0.95) +
   annotate("label", x = 8, y = 0.65, label = "True ATE = +8.0",
            color = col_indigo, fill = "white", fontface = "bold", size = 3.3, label.size = 0.35) +
-  scale_fill_manual(values  = c("Observational (self-selection)" = col_vermilion,
-                                "Randomized experiment (RCT)"    = col_jade)) +
-  scale_color_manual(values = c("Observational (self-selection)" = col_vermilion,
-                                "Randomized experiment (RCT)"    = col_jade)) +
+  scale_fill_manual(values     = c("Observational (self-selection)" = col_vermilion,
+                                   "Randomized experiment (RCT)"    = col_jade)) +
+  scale_color_manual(values    = c("Observational (self-selection)" = col_vermilion,
+                                   "Randomized experiment (RCT)"    = col_jade)) +
+  scale_linetype_manual(values = c("Observational (self-selection)" = "solid",
+                                   "Randomized experiment (RCT)"    = "longdash")) +
   coord_cartesian(ylim = c(0, 0.72)) +
   labs(
     title = "Observational Self-Selection vs. Randomized Assignment (500 Simulations)",
@@ -283,18 +494,19 @@ ggplot(sim_results, aes(x = Estimate, fill = Design, color = Design)) +
   theme_book
 ```
 
-In 500 out of 500 simulated studies, the randomized experiment centers right on the true **+`r sprintf("%.2f", sim_summary$Mean_Est[sim_summary$Design == "Randomized experiment (RCT)"])`** causal effect (virtually zero bias), whereas the naive observational comparison systematically estimates **`r sprintf("%.2f", sim_summary$Mean_Est[sim_summary$Design == "Observational (self-selection)"])`** points—getting even the **direction** of the policy effect wrong.
+Across all 500 simulated studies, the randomized experiment averages **+`r sprintf("%.2f", sim_summary[["Mean Estimate"]][sim_summary$Design == "Randomized experiment (RCT)"])` points** (bias = `r sprintf("%+.2f", sim_summary$Bias[sim_summary$Design == "Randomized experiment (RCT)"])`), whereas the observational comparison averages **`r sprintf("%.2f", sim_summary[["Mean Estimate"]][sim_summary$Design == "Observational (self-selection)"])` points**—getting even the direction of the policy effect wrong.
 
 ## Chapter Summary
 
-- Every causal question compares two **potential outcomes**, $Y_i(1)$ and $Y_i(0)$, for the same unit.
-- Because only one potential outcome is ever observed, naive treated-versus-control comparisons equal **ATT + Selection Bias**.
-- Selection bias arises whenever treated and untreated groups would have differed *even without treatment* ($E[Y_i(0) \mid D_i = 1] \neq E[Y_i(0) \mid D_i = 0]$).
-- **Random assignment** breaks the link between treatment and baseline potential outcomes, making selection bias zero in expectation. When randomization is impossible—as in most social-science settings—we need explicit identification strategies (DAGs, regression adjustment, difference-in-differences, instrumental variables, and regression discontinuity), which we build step by step in the chapters ahead.
+- Empirical questions fall into three distinct goals: **description**, **prediction**, and **causal inference**. Strong correlation helps prediction but does not identify causal effects.
+- Every causal effect compares two **potential outcomes**, $Y_i(1)$ and $Y_i(0)$, for the same unit. Because only one outcome is ever observed, causal inference is fundamentally a missing-data problem.
+- A naive treated-versus-control comparison equals **ATT + Selection Bias**. Selection bias can be negative (hiding or reversing a real benefit) or positive (exaggerating a modest or zero effect).
+- **Random assignment** breaks the link between treatment and baseline potential outcomes, eliminating selection bias in expectation. In Chapter 2, we generalize the potential outcomes framework to heterogeneous treatment effects, sorting on gains, and spillovers across units.
 
 ::: {.callout-tip}
 ## Practice Exercises (Try It Yourself in R)
-1. **Flip the direction of selection bias:** In the first simulation chunk, change `plogis(-0.2 - 1.6 * prior_prep)` to `plogis(-0.2 + 1.6 * prior_prep)` so that *stronger* students are more likely to sign up for tutoring. What happens to the naive difference in means? Does it overestimate or underestimate the true +8-point effect?
-2. **Control for the confounder:** Using the `students` dataset from Section 1.4, run `lm(y_obs ~ treated, data = students)` and compare it with `lm(y_obs ~ treated + prior_prep, data = students)`. Why does adding `prior_prep` recover the +8-point effect here?
-3. **Sample size and precision:** In `run_once()`, change `n = 1000` to `n = 100` and re-run the 500 simulations. Does a smaller sample create *bias* in the RCT, or does it only widen the *spread* (variance) around +8?
+1. **Flip the direction of selection bias:** In the `simulate-selection-bias` chunk, change `plogis(-0.2 - 1.6 * prior_prep)` to `plogis(-0.2 + 1.6 * prior_prep)` so that *stronger* students enroll more often. What are the new values of ATT, Selection Bias, and Naive Difference?
+2. **Control for the confounder:** Using the `students` dataset, compare `lm(y_obs ~ treated, data = students)` with `lm(y_obs ~ treated + prior_prep, data = students)`. Why does adding `prior_prep` recover the +8-point effect in this simulated world?
+3. **Sample size vs. bias:** In `run_once()`, reduce `n = 1000` to `n = 100` and re-run the 500 simulations. Does a smaller sample introduce *bias* into the RCT, or does it only widen the *spread* (standard deviation) around +8?
+4. **Zero-effect placebo policy:** Set `true_ate <- 0` under positive selection (`plogis(-0.2 + 1.6 * prior_prep)`). How large does the naive apparent benefit of a completely useless program become?
 :::

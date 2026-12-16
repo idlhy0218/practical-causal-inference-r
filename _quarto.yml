@@ -31,7 +31,11 @@ book:
     collapse-level: 2
   chapters:
     - index.qmd
-    - chapters/01_correlation_vs_causation.qmd
+    - part: "Part I. Foundations of Causal Inference"
+      chapters:
+        - chapters/01_correlation_vs_causation.qmd
+        - chapters/02_potential_outcomes.qmd
+        - chapters/03_causal_dags.qmd
 
 format:
   html:

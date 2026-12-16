@@ -1,34 +1,56 @@
 # Preface {.unnumbered}
 
-Welcome to **Practical Causal Inference for Beginners with R**. This open textbook introduces the core ideas of causal inference from first principles, pairing plain-language intuition with essential mathematics and hands-on R simulations.
+Welcome to **Practical Causal Inference for Beginners with R**. This open textbook introduces causal inference from first principles for students and applied researchers in economics, sociology, public policy, demography, and population health. Every chapter pairs concrete social-science questions with minimal essential mathematics, controlled R simulations where the true causal effect is known, and visual-first explanations.
 
-Most introductory statistics courses teach you how to summarize data and test whether two variables move together. In real-world social science, public health, economics, and policy research, however, the questions that matter most are causal: *Did a job-training program raise earnings? Does tutoring improve exam scores? Did a new law reduce workplace discrimination?* Answering these questions requires more than running a regression—it requires understanding what would have happened in the counterfactual world where the policy or treatment did not occur.
+Most introductory statistics courses focus on describing data and testing whether two variables move together. In applied social science, however, the central questions are causal. We want to know whether a job-training program raised worker earnings, whether voluntary tutoring improved exam scores, or whether a state policy reduced uninsured rates. Answering these questions requires constructing a credible counterfactual for what would have happened without the treatment.
 
 ## How This Book Works
 
-Every chapter follows a consistent four-part rhythm designed to build both conceptual clarity and practical coding fluency:
+Every chapter follows a consistent pedagogical sequence designed to build both conceptual intuition and practical coding fluency in R:
 
-1. **Intuition first:** A concrete, everyday research question that motivates why a standard statistical shortcut fails.
-2. **Core math:** The minimal formal notation (potential outcomes, decompositions, or identification assumptions) needed to see *exactly* what an estimator captures.
-3. **Simulation in R:** Transparent, self-contained R code using simulated data where we know the true causal effect—so you can watch biased estimators fail and valid causal strategies succeed.
-4. **Practice exercises:** Short coding prompts at the end of each chapter to test your understanding by modifying the simulation.
+1. **Applied question first:** Each chapter opens with a concrete economics or social-science policy puzzle showing why a standard statistical comparison fails.
+2. **Core math with plain explanations:** Essential equations (potential outcomes, bias decompositions, graphical rules, and estimators) are paired immediately with symbol definitions, plain-language intuition, and a small hand-calculated walkthrough.
+3. **Simulation and visualization in R:** Self-contained R simulations generate data with a known true causal effect, using multi-panel `ggplot2` figures to contrast biased estimates with valid identification strategies and to show what breaks when assumptions fail.
+4. **Practice exercises:** Short R coding exercises at the end of each chapter invite you to modify the simulation, test assumptions, and verify how estimates respond.
 
-## Planned Roadmap
+## Full Book Outline (4 Parts, 15 Chapters)
 
-- **Chapter 1 — Correlation Is Not Causation** *(available now)*: Potential outcomes, the fundamental problem of causal inference, selection bias, and randomization.
-- **Chapter 2 — Directed Acyclic Graphs (DAGs)** *(coming soon)*: Confounders, mediators, colliders, and the backdoor criterion.
-- **Chapter 3 — Controlling for Confounders with Regression and Matching** *(coming soon)*: Conditional independence, linear regression as weighted averages, and propensity scores.
-- **Chapter 4 — Difference-in-Differences** *(coming soon)*: Parallel trends, two-way fixed effects, and event-study plots.
-- **Chapter 5 — Instrumental Variables** *(coming soon)*: Encouragement designs, local average treatment effects, and two-stage least squares.
-- **Chapter 6 — Regression Discontinuity Designs** *(coming soon)*: Sharp cutoffs, bandwidth selection, and visual checks.
+### Part I. Foundations of Causal Inference *(Available Now)*
+
+- **Chapter 1 — Correlation Is Not Causation:** Description vs. prediction vs. causation, the missing-data counterfactual structure, selection bias decomposition, and why randomization eliminates baseline bias.
+- **Chapter 2 — The Potential Outcomes Framework:** Heterogeneous treatment effects, ATE vs. ATT vs. ATU vs. CATE, the complete three-term decomposition (selection bias plus sorting on gains), Consistency, and SUTVA with labor-market spillovers.
+- **Chapter 3 — Causal Diagrams (DAGs) and Bad Controls:** Forks (confounders), chains (mediators), and colliders; the backdoor criterion; good, neutral, and bad controls; and why unobserved confounders motivate quasi-experimental designs.
+
+### Part II. Experiments and Conditioning on Observables *(Planned)*
+
+- **Chapter 4 — Randomized Controlled Trials:** Exchangeability, covariate balance, power analysis, stratified and cluster randomization, randomization inference, and field threats (non-compliance, attrition, spillovers).
+- **Chapter 5 — Regression, Omitted Variable Bias, and the FWL Theorem:** Conditional independence, exact omitted variable bias, Frisch-Waugh-Lovell residualization, variance-weighted regression averages, and extrapolation risk.
+- **Chapter 6 — Matching, Propensity Scores, and Weighting:** Exact and distance matching, propensity score balancing, overlap diagnostics, inverse probability weighting (IPW), and doubly robust estimation.
+
+### Part III. Quasi-Experimental Designs *(Planned)*
+
+- **Chapter 7 — Instrumental Variables and Local Average Treatment Effects:** Endogeneity, relevance, exclusion restriction, monotonicity, Wald and 2SLS estimation, compliers and LATE, and weak instrument diagnostics.
+- **Chapter 8 — Panel Data and Fixed Effects:** Pooled OLS, between, within (fixed effects), and random effects; two-way fixed effects and double demeaning; clustered standard errors; and time-varying confounding.
+- **Chapter 9 — Difference-in-Differences and Event Studies:** The 2×2 DiD design, parallel trends, event-study leads and lags, pre-trend caveats, covariates in DiD, and serial correlation.
+- **Chapter 10 — Staggered Difference-in-Differences and Modern Estimators:** Goodman-Bacon decomposition, forbidden comparisons and negative weights, and modern estimators (Callaway and Sant'Anna, Sun and Abraham, Wooldridge ETWFE, Gardner two-stage DiD).
+- **Chapter 11 — Synthetic Control Methods:** Policy evaluation with one or few treated units, convex donor-pool weights, placebo inference, and synthetic difference-in-differences (SDID).
+- **Chapter 12 — Regression Discontinuity Designs:** Local randomization at a cutoff, sharp vs. fuzzy RDD, bandwidth selection and local polynomial regression, density manipulation checks, and covariate continuity tests.
+
+### Part IV. Robustness, Extensions, and Applied Workflow *(Planned)*
+
+- **Chapter 13 — Sensitivity Analysis, Falsification, and Statistical Inference:** Bounds for unobserved confounding (Oster, Cinelli and Hazlett), negative controls and placebo tests, wild cluster bootstrap, and randomization inference.
+- **Chapter 14 — Heterogeneous Effects, Mediation, and Causal Machine Learning:** Subgroup CATEs, natural direct and indirect effects, meta-learners, causal forests, and double/debiased machine learning (DML).
+- **Chapter 15 — Designing a Credible Causal Study from Start to Finish:** An end-to-end applied research checklist, a method selection matrix across data structures, and common empirical pitfalls.
 
 ## Setting Up R
 
-All code chunks in this book use base R and a small set of standard packages (`dplyr`, `tidyr`, `ggplot2`, `patchwork`, and `scales`). Install them once before running the exercises:
+Part I uses base R and a small set of standard packages (`dplyr`, `tidyr`, `tibble`, `ggplot2`, `patchwork`, `scales`, and `knitr`). Install them once before running the code chunks:
 
 ```r
-install.packages(c("dplyr", "tidyr", "ggplot2", "patchwork", "scales"))
+install.packages(c("dplyr", "tidyr", "tibble", "ggplot2", "patchwork", "scales", "knitr"))
 ```
+
+Later parts introduce specialized applied econometrics packages (such as `fixest`, `MatchIt`, `did`, and `rdrobust`) as each method appears.
 
 ::: {.callout-note}
 ## Transparency Note on AI Assistance
