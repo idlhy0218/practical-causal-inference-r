@@ -80,11 +80,10 @@ h3 {
 }
 
 .sidebar-logo {
-  max-width: 155px;
-  border-radius: 14px;
+  max-width: 158px;
   display: block;
-  margin: 0.5rem auto 0.85rem auto;
-  mix-blend-mode: multiply;
+  margin: 0.45rem auto 0.9rem auto;
+  filter: drop-shadow(0 2px 6px rgba(38, 36, 34, 0.10));
 }
 
 .sidebar-title {

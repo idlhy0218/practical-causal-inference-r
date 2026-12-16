@@ -21,7 +21,7 @@ book:
   page-navigation: true
   sidebar:
     logo: assets/logo.png
-    logo-alt: "Practical Causal Inference for Beginners with R — Dancheong DAG emblem"
+    logo-alt: "Practical Causal Inference for Beginners with R — Dancheong hexagonal counterfactual fork emblem"
     style: docked
     background: light
     collapse-level: 2
