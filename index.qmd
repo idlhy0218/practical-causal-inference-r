@@ -31,8 +31,6 @@ install.packages(c("dplyr", "tidyr", "ggplot2", "patchwork", "scales"))
 ```
 
 ::: {.callout-note}
-## About the Color Palette & AI Assistance
-Figures throughout this book use a shared four-color palette inspired by traditional Korean **Dancheong** pigments—indigo blue (`#1D4E78`), vermilion red (`#C94A38`), jade green (`#24826A`), and ochre gold (`#D0901A`)—paired with distinct shapes and line types for high contrast and colorblind accessibility.
-
-**Transparency Note on AI Assistance:** This textbook was developed with the assistance of AI tools (including Google Antigravity) for drafting prose, structuring R simulation examples, designing visual assets, and configuring the Quarto Book publishing workflow. All statistical derivations, R code, simulation outputs, and pedagogical explanations are reviewed and verified by the author.
+## Transparency Note on AI Assistance
+This textbook was developed with the assistance of AI tools (including Google Antigravity) for drafting prose, structuring R simulation examples, designing visual assets, and configuring the Quarto Book publishing workflow. All statistical derivations, R code, simulation outputs, and pedagogical explanations are reviewed and verified by the author.
 :::
