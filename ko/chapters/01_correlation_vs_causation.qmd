@@ -1,0 +1,301 @@
+# 상관관계는 인과관계가 아니다
+
+양적 연구를 접한 사람이라면 누구나 *"상관관계는 인과관계가 아니다"*라는 경고를 들어 보았을 것입니다. 그러나 그 문장을 외우는 것과, 상관관계가 정확히 **왜** 우리를 오도하는지, 결론을 얼마나 심각하게 뒤집을 수 있는지, 그리고 어떤 통계적 조건이 충족되어야 비로소 신뢰할 수 있는 인과 추정이 가능한지를 이해하는 것은 전혀 다른 문제입니다.
+
+이 첫 번째 장에서는 **잠재적 결과(potential outcomes) 프레임워크**로 인과효과를 정의하고, **선택편향(selection bias) 분해식**을 유도한 뒤, R 시뮬레이션을 통해 실제로 도움이 되는 프로그램이 자기선택(self-selection) 아래에서는 오히려 해로운 것처럼 보이는 현상과 무작위 배정(randomization)이 참 인과효과를 어떻게 복원하는지를 직접 확인합니다.
+
+## 단순해 보이지만 함정이 있는 질문
+
+어느 대학이 기초 통계학 수강생을 대상으로 무료 자율 튜터링 프로그램을 한 학기 동안 운영했다고 가정해 봅시다. 학기 말에 행정 담당자가 튜터링에 참여한 학생들과 참여하지 않은 학생들의 기말고사 평균 점수를 비교했더니 뜻밖의 결과가 나왔습니다. **튜터링을 받은 학생들의 평균 점수가 받지 않은 학생들보다 더 낮았던 것입니다.**
+
+대학은 이 튜터링 프로그램을 폐지해야 할까요?
+
+결론을 내리기 전에 **누가** 튜터링을 신청했는지 생각해 보아야 합니다. 이미 수학에 자신 있는 학생들은 매주 두 시간을 내어 보충 수업을 들으려 하지 않습니다. 반면 학기 초 퀴즈에서 어려움을 겪은 학생일수록 튜터링에 참여할 가능성이 훨씬 높습니다. 설령 튜터링이 모든 참여 학생의 점수를 실제로 8점씩 끌어올려 주더라도, 애초에 출발선이 달랐기 때문에 두 집단의 단순 비교에는 **튜터링의 진짜 인과효과**와 **학생들 간의 사전 차이**가 뒤섞여 버립니다.
+
+## 잠재적 결과와 인과추론의 근본 문제
+
+처치의 효과와 사전 차이를 엄밀하게 분리하기 위해 인과추론에서는 네이만(Neyman)과 루빈(Rubin)의 **잠재적 결과 프레임워크**를 사용합니다.
+
+각 학생 $i \in \{1, \dots, N\}$에 대해 $D_i \in \{0, 1\}$을 튜터링 참여 여부($D_i = 1$: 참여, $D_i = 0$: 미참여)라고 합시다. 모든 학생에게는 **두 가지 잠재적 결과**가 존재합니다.
+
+- $Y_i(1)$: 학생 $i$가 튜터링에 참여했을 *경우* 받게 될 기말고사 점수
+- $Y_i(0)$: 학생 $i$가 튜터링에 참여하지 않았을 *경우* 받게 될 기말고사 점수
+
+학생 $i$ 개인에 대한 튜터링의 **개별 인과효과(individual causal effect)**는 두 잠재적 결과의 차이입니다.
+
+$$\tau_i = Y_i(1) - Y_i(0)$$
+
+모집단 전체에서 우리가 가장 흔히 알고 싶은 핵심 목표량은 **평균처치효과(Average Treatment Effect, ATE)**입니다.
+
+$$\text{ATE} = E[\tau_i] = E[Y_i(1) - Y_i(0)] = E[Y_i(1)] - E[Y_i(0)]$$
+
+그렇다면 왜 데이터에서 $\tau_i$를 바로 계산할 수 없을까요? 현실에서는 모든 개인에 대해 실제로 경험한 상태에 해당하는 **단 하나의 잠재적 결과**만 관찰할 수 있기 때문입니다. 관찰된 결과 $Y_i$는 다음 **전환 방정식(switching equation)**으로 표현됩니다.
+
+$$Y_i = D_i Y_i(1) + (1 - D_i) Y_i(0)$$
+
+| 학생 $i$ | 튜터링 참여 ($D_i$) | 참여 시 잠재 점수 $Y_i(1)$ | 미참여 시 잠재 점수 $Y_i(0)$ | 관찰 점수 $Y_i$ | 참 개별 효과 $\tau_i$ |
+|:---:|:---:|:---:|:---:|:---:|:---:|
+| 1 | 1 (참여) | 78 | ? *(미관찰)* | 78 | ? |
+| 2 | 1 (참여) | 72 | ? *(미관찰)* | 72 | ? |
+| 3 | 0 (미참여) | ? *(미관찰)* | 88 | 88 | ? |
+| 4 | 0 (미참여) | ? *(미관찰)* | 82 | 82 | ? |
+
+: 인과추론의 결측 데이터 구조. 각 학생에게 `?`로 표시된 반사실적 결과는 현실에서 결코 관찰할 수 없다. {#tbl-counterfactual}
+
+폴 홀랜드(Paul Holland, 1986)는 이를 **인과추론의 근본 문제(Fundamental Problem of Causal Inference)**라고 불렀습니다. 동일한 개인에게서 $Y_i(1)$과 $Y_i(0)$을 동시에 관찰할 수 없으므로, 인과추론은 본질적으로 관찰되지 않은 반사실을 다른 관측치의 정보로 복원하는 결측치 문제입니다.
+
+## 단순 집단 비교가 거짓말을 하는 이유: 선택편향
+
+개별 반사실을 볼 수 없기 때문에 가장 흔히 시도하는 방법은 처치집단과 비처치집단의 **단순 평균 차이(naive difference in means)**를 구하는 것입니다.
+
+$$\hat{\Delta}_{\text{naive}} = E[Y_i \mid D_i = 1] - E[Y_i \mid D_i = 0]$$
+
+관찰 결과($D_i = 1$일 때 $Y_i = Y_i(1)$, $D_i = 0$일 때 $Y_i = Y_i(0)$)를 대입하고, 처치집단의 미관찰 반사실 평균인 $E[Y_i(0) \mid D_i = 1]$을 한 번 빼고 한 번 더해 주면 다음의 핵심 분해식이 나옵니다.
+
+$$
+\begin{aligned}
+E[Y_i \mid D_i = 1] - E[Y_i \mid D_i = 0]
+&= E[Y_i(1) \mid D_i = 1] - E[Y_i(0) \mid D_i = 0] \\
+&= \underbrace{E[Y_i(1) - Y_i(0) \mid D_i = 1]}_{\text{ATT (처치집단에 대한 참 인과효과)}}
+ + \underbrace{E[Y_i(0) \mid D_i = 1] - E[Y_i(0) \mid D_i = 0]}_{\text{선택편향 (Selection bias)}}
+\end{aligned}
+$$
+
+::: {.callout-important}
+## 핵심 직관: 선택편향 항 읽는 법
+**선택편향(selection bias)** 항인 $E[Y_i(0) \mid D_i = 1] - E[Y_i(0) \mid D_i = 0]$은 두 집단이 *튜터링을 받지 않았더라면 원래 받았을 점수*의 차이입니다.
+
+- 학습에 어려움을 겪는 학생일수록 튜터링에 더 많이 참여한다면 $E[Y_i(0) \mid D_i = 1] < E[Y_i(0) \mid D_i = 0]$이 되어 **음(-)의 선택편향**이 발생합니다.
+- 음의 선택편향 크기가 튜터링의 참 효과($\text{ATT} > 0$)보다 크면, 단순 비교는 **부호 자체가 뒤집혀** 유익한 프로그램이 오히려 해로운 것처럼 보이게 됩니다.
+:::
+
+## R 시뮬레이션으로 선택편향 직접 확인하기
+
+시뮬레이션은 인과추론을 익히는 가장 강력한 도구입니다. 우리가 직접 '자연(데이터 생성 과정)'의 역할을 맡아 $Y_i(0)$과 $Y_i(1)$을 **모두** 만들어 두기 때문에, 참 인과효과를 정확히 아는 상태에서 자기선택이 추정치를 어떻게 왜곡하는지 확인할 수 있습니다.
+
+$N = 1{,}000$명의 학생을 다음 조건으로 R에서 시뮬레이션해 봅시다.
+
+- 모든 학생은 표준화된 **사전 학습 준비도** $Z_i \sim \mathcal{N}(0, 1)$를 가집니다.
+- 튜터링을 받지 않았을 때의 잠재 점수는 $Y_i(0) = 74 + 10 Z_i + \varepsilon_i$ ($\varepsilon_i \sim \mathcal{N}(0, 5^2)$)입니다.
+- 튜터링의 **참 인과효과**는 모든 학생에게 **정확히 +8점**입니다: $Y_i(1) = Y_i(0) + 8$.
+- 사전 학습 준비도가 *낮을수록* 튜터링에 신청할 확률이 급격히 높아집니다.
+
+```{r}
+#| label: simulate-selection-bias
+
+library(dplyr)
+library(ggplot2)
+library(patchwork)
+
+# 단청 4색 팔레트
+col_indigo    <- "#1D4E78"
+col_vermilion <- "#C94A38"
+col_jade      <- "#24826A"
+col_gold      <- "#D0901A"
+
+set.seed(2026)
+n <- 1000
+true_ate <- 8
+
+students <- tibble(
+  id = 1:n,
+  prior_prep = rnorm(n, mean = 0, sd = 1),
+  y0 = 74 + 10 * prior_prep + rnorm(n, mean = 0, sd = 5),
+  y1 = y0 + true_ate,
+  # 사전 학습 준비도가 낮을수록 튜터링 참여 확률 급증
+  p_tutor = plogis(-0.2 - 1.6 * prior_prep),
+  treated = rbinom(n, size = 1, prob = p_tutor),
+  # 전환 방정식을 통한 관찰 점수 생성
+  y_obs = ifelse(treated == 1, y1, y0)
+)
+
+# 분해식의 정확한 각 항 계산 (시뮬레이션이므로 Y0, Y1 모두 계산 가능)
+naive_diff <- mean(students$y_obs[students$treated == 1]) -
+              mean(students$y_obs[students$treated == 0])
+
+true_att <- mean(students$y1[students$treated == 1] - students$y0[students$treated == 1])
+
+selection_bias <- mean(students$y0[students$treated == 1]) -
+                  mean(students$y0[students$treated == 0])
+
+tibble(
+  항목 = c(
+    "단순 평균 차이: E[Y | D=1] - E[Y | D=0]",
+    "참 ATT: E[Y(1) - Y(0) | D=1]",
+    "선택편향: E[Y(0) | D=1] - E[Y(0) | D=0]",
+    "검산 (ATT + 선택편향)"
+  ),
+  점수 = round(c(naive_diff, true_att, selection_bias, true_att + selection_bias), 2)
+)
+```
+
+결과표를 자세히 보십시오. 튜터링은 모든 참여 학생의 점수를 **정확히 +`r sprintf("%.2f", true_att)`점** 높였지만, 준비도가 낮은 학생들이 더 많이 등록하면서 **`r sprintf("%.2f", selection_bias)`점**의 큰 음(-)의 선택편향이 발생했습니다. 두 값을 합산한 **단순 평균 차이는 `r sprintf("%.2f", naive_diff)`점**으로 완전히 반대 방향의 결론을 내립니다.
+
+단순 집단 비교와 사전 학습 준비도를 함께 시각화하면 숨겨져 있던 참 인과효과가 한눈에 드러납니다(@fig-selection-bias).
+
+```{r}
+#| label: fig-selection-bias
+#| fig-cap: "선택편향이 튜터링 효과를 어떻게 뒤집어 놓는지 보여 주는 시각화. 패널 A의 단순 집단 비교는 튜터링이 성적을 떨어뜨리는 것처럼 오도하지만, 패널 B에서 사전 학습 준비도를 가로축에 놓고 비교하면 모든 준비도 수준에서 튜터링 집단이 정확히 +8점 더 높은 점수를 기록함을 확인할 수 있다."
+#| fig-width: 10
+#| fig-height: 4.5
+
+plot_df <- students |>
+  mutate(group = factor(ifelse(treated == 1, "튜터링 참여 (D = 1)", "미참여 (D = 0)"),
+                        levels = c("미참여 (D = 0)", "튜터링 참여 (D = 1)")))
+
+group_means <- plot_df |>
+  group_by(group) |>
+  summarise(mean_y = mean(y_obs), se = sd(y_obs) / sqrt(n()), .groups = "drop")
+
+theme_book <- theme_minimal(base_size = 11, base_family = "Malgun Gothic") +
+  theme(
+    plot.background  = element_rect(fill = "#FFFBF7", color = NA),
+    panel.background = element_rect(fill = "white", color = NA),
+    panel.border     = element_rect(fill = NA, color = "#D8D0C5", linewidth = 0.5),
+    panel.grid.minor = element_blank(),
+    plot.title       = element_text(face = "bold", size = 11.5, color = "#262422"),
+    plot.subtitle    = element_text(size = 9.3, color = "#5C5752"),
+    legend.position  = "bottom",
+    legend.title     = element_blank()
+  )
+
+p_naive <- ggplot(plot_df, aes(x = group, y = y_obs, color = group, fill = group)) +
+  geom_jitter(width = 0.14, alpha = 0.16, size = 1.4, show.legend = FALSE) +
+  geom_errorbar(data = group_means,
+                aes(y = mean_y, ymin = mean_y - 1.96 * se, ymax = mean_y + 1.96 * se),
+                width = 0.12, linewidth = 0.85, color = "#262422", inherit.aes = TRUE, show.legend = FALSE) +
+  geom_point(data = group_means, aes(y = mean_y), size = 3.6, shape = 21, stroke = 1.1,
+             color = "#262422", show.legend = FALSE) +
+  geom_label(data = group_means, aes(y = mean_y, label = sprintf("평균 = %.1f", mean_y)),
+             nudge_x = 0.34, size = 3.1, fontface = "bold", color = "#262422",
+             fill = alpha("white", 0.92), label.size = 0.25, family = "Malgun Gothic", show.legend = FALSE) +
+  scale_color_manual(values = c("미참여 (D = 0)" = col_indigo, "튜터링 참여 (D = 1)" = col_vermilion)) +
+  scale_fill_manual(values  = c("미참여 (D = 0)" = col_indigo, "튜터링 참여 (D = 1)" = col_vermilion)) +
+  coord_cartesian(xlim = c(0.65, 2.55), ylim = c(40, 112)) +
+  labs(
+    title = "A. 단순 집단 비교",
+    subtitle = sprintf("겉보기 효과 = %.2f점 (부호가 뒤집힘!)", naive_diff),
+    x = NULL,
+    y = "관찰된 기말고사 점수"
+  ) +
+  theme_book
+
+p_confound <- ggplot(plot_df, aes(x = prior_prep, y = y_obs, color = group, shape = group)) +
+  geom_point(alpha = 0.25, size = 1.6) +
+  geom_smooth(method = "lm", se = FALSE, linewidth = 1.1) +
+  annotate("segment", x = 0, xend = 0, y = 74.2, yend = 81.8,
+           arrow = arrow(ends = "both", length = unit(0.18, "cm")),
+           color = col_jade, linewidth = 1.0) +
+  annotate("label", x = 0.2, y = 78, label = "참 상승효과\n+8점",
+           hjust = 0, size = 3.1, fontface = "bold", color = col_jade,
+           fill = "white", label.size = 0.3, family = "Malgun Gothic") +
+  scale_color_manual(values = c("미참여 (D = 0)" = col_indigo, "튜터링 참여 (D = 1)" = col_vermilion)) +
+  scale_shape_manual(values = c("미참여 (D = 0)" = 16, "튜터링 참여 (D = 1)" = 17)) +
+  coord_cartesian(ylim = c(40, 112)) +
+  labs(
+    title = "B. 사전 학습 준비도 고려",
+    subtitle = "참여 집단은 왼쪽에 몰려 있지만, 같은 수준에서는 항상 +8점 높음",
+    x = "사전 학습 준비도 (표준화 Z)",
+    y = NULL
+  ) +
+  theme_book
+
+(p_naive + p_confound + plot_layout(widths = c(1.0, 1.15), guides = "collect")) &
+  theme(legend.position = "bottom")
+```
+
+패널 B를 보면 주홍색 삼각형(튜터링 참여 학생)은 가로축 왼쪽(낮은 사전 준비도)에 몰려 있는 반면, 군청색 원(미참여 학생)은 오른쪽에 몰려 있습니다. 그러나 **동일한 사전 준비도**에서 수직으로 비교하면 주홍색 선이 군청색 선보다 정확히 **+8점 위**에 평행하게 놓여 있음을 알 수 있습니다.
+
+## 무작위 배정은 어떻게 선택편향을 없애는가
+
+그렇다면 측정하기 어려운 학습 의욕이나 생활 습관 같은 교란요인까지 포함해 선택편향을 없애려면 어떻게 해야 할까요? 가장 확실한 황금 표준은 **무작위 배정(random assignment)**입니다.
+
+동전 던지기처럼 처치 $D_i$가 학생의 모든 잠재 특성과 독립적으로 배정되면—수식으로는
+
+$$(Y_i(1), Y_i(0)) \perp\!\!\!\perp D_i$$
+
+—두 집단의 잠재적 결과 분포가 기댓값 측면에서 완전히 같아집니다.
+
+$$E[Y_i(0) \mid D_i = 1] = E[Y_i(0) \mid D_i = 0] \implies \text{선택편향} = 0$$
+
+동일한 연구를 **500번 반복**해 (1) 관찰 연구의 자기선택과 (2) 무작위 배정 실험(RCT)의 추정치 분포를 R로 비교해 봅시다.
+
+```{r}
+#| label: fig-randomization-monte-carlo
+#| fig-cap: "500회 반복 시뮬레이션(매회 N = 1,000)에서 단순 평균 차이 추정량의 분포 비교. 자기선택 관찰 연구에서는 참 효과가 +8점임에도 추정치가 0보다 훨씬 아래에 몰리는 반면, 무작위 배정 실험에서는 참값 +8점을 정확히 중심으로 분포한다."
+#| fig-width: 8.5
+#| fig-height: 4.3
+
+set.seed(2026)
+n_sims <- 500
+
+run_once <- function(n = 1000, true_ate = 8) {
+  z  <- rnorm(n)
+  y0 <- 74 + 10 * z + rnorm(n, 0, 5)
+  y1 <- y0 + true_ate
+
+  # 설계 1: 자기선택 (관찰 연구)
+  d_obs <- rbinom(n, 1, plogis(-0.2 - 1.6 * z))
+  y_obs <- ifelse(d_obs == 1, y1, y0)
+  est_obs <- mean(y_obs[d_obs == 1]) - mean(y_obs[d_obs == 0])
+
+  # 설계 2: 무작위 배정 (RCT)
+  d_rct <- rbinom(n, 1, 0.5)
+  y_rct <- ifelse(d_rct == 1, y1, y0)
+  est_rct <- mean(y_rct[d_rct == 1]) - mean(y_rct[d_rct == 0])
+
+  tibble(
+    설계 = c("관찰 연구 (자기선택)", "무작위 배정 실험 (RCT)"),
+    추정치 = c(est_obs, est_rct)
+  )
+}
+
+sim_results <- bind_rows(lapply(seq_len(n_sims), \(.) run_once()))
+
+sim_summary <- sim_results |>
+  group_by(설계) |>
+  summarise(
+    평균_추정치 = round(mean(추정치), 2),
+    표준편차    = round(sd(추정치), 2),
+    편향        = round(mean(추정치) - 8, 2),
+    .groups     = "drop"
+  )
+
+sim_summary
+
+ggplot(sim_results, aes(x = 추정치, fill = 설계, color = 설계)) +
+  geom_density(alpha = 0.35, linewidth = 0.9) +
+  geom_vline(xintercept = 0, linetype = "dotted", color = "#5C5752", linewidth = 0.7) +
+  geom_vline(xintercept = 8, linetype = "dashed", color = col_indigo, linewidth = 0.95) +
+  annotate("label", x = 8, y = 0.65, label = "참 ATE = +8.0점",
+           color = col_indigo, fill = "white", fontface = "bold", size = 3.3,
+           label.size = 0.35, family = "Malgun Gothic") +
+  scale_fill_manual(values  = c("관찰 연구 (자기선택)"   = col_vermilion,
+                                "무작위 배정 실험 (RCT)" = col_jade)) +
+  scale_color_manual(values = c("관찰 연구 (자기선택)"   = col_vermilion,
+                                "무작위 배정 실험 (RCT)" = col_jade)) +
+  coord_cartesian(ylim = c(0, 0.72)) +
+  labs(
+    title = "자기선택 관찰 연구 vs. 무작위 배정 실험 (500회 시뮬레이션)",
+    subtitle = "단순 평균 차이 추정치 분포; 파란 점선은 참 인과효과(+8점)",
+    x = "추정된 처치효과 (시험 점수)",
+    y = "밀도 (Density)"
+  ) +
+  theme_book
+```
+
+500번의 시뮬레이션 모두에서 무작위 배정 실험은 참값에 가까운 평균 **+`r sprintf("%.2f", sim_summary$평균_추정치[sim_summary$설계 == "무작위 배정 실험 (RCT)"])`점**(사실상 무편향)을 정확히 회복한 반면, 단순 관찰 비교는 평균 **`r sprintf("%.2f", sim_summary$평균_추정치[sim_summary$설계 == "관찰 연구 (자기선택)"])`점**으로 정책 효과의 **방향조차 틀리게** 추정했습니다.
+
+## 이 장의 요약
+
+- 모든 인과 질문은 동일한 대상에 대한 두 가지 **잠재적 결과** $Y_i(1)$과 $Y_i(0)$의 비교입니다.
+- 현실에서는 한 개인당 하나의 결과만 관찰할 수 있으므로, 처치집단과 비교집단의 단순 평균 차이는 **ATT + 선택편향**으로 분해됩니다.
+- 처치가 없었더라도 두 집단이 애초에 달랐다면($E[Y_i(0) \mid D_i = 1] \neq E[Y_i(0) \mid D_i = 0]$) 선택편향이 발생합니다.
+- **무작위 배정**은 처치 여부와 기저 잠재적 결과 사이의 연결을 끊어 선택편향을 0으로 만듭니다. 그러나 대부분의 사회과학 연구에서는 무작위 실험이 불가능하거나 비윤리적이므로, 다음 장부터는 관찰 데이터에서 인과효과를 식별하는 핵심 전략(DAG, 회귀·매칭, 이중차분법, 도구변수, 회귀단절설계)을 하나씩 다루어 나갑니다.
+
+::: {.callout-tip}
+## 연습문제 (R로 직접 실습해 보기)
+1. **선택편향 방향 뒤집기:** 첫 번째 시뮬레이션 코드에서 `plogis(-0.2 - 1.6 * prior_prep)`을 `plogis(-0.2 + 1.6 * prior_prep)`으로 바꾸어, 오히려 *공부를 잘하는* 학생이 튜터링에 더 많이 참여하도록 설정해 보세요. 단순 평균 차이는 어떻게 바뀌며, 참 효과(+8점)를 과대추정하나요, 과소추정하나요?
+2. **교란변수 통제하기:** 1.4절의 `students` 데이터로 `lm(y_obs ~ treated, data = students)`와 `lm(y_obs ~ treated + prior_prep, data = students)`의 결과를 비교해 보세요. `prior_prep`을 통제변수로 추가하면 왜 +8점 효과가 복원되나요?
+3. **표본 크기와 정밀도:** `run_once()` 함수에서 `n = 1000`을 `n = 100`으로 줄이고 500회 시뮬레이션을 다시 돌려 보세요. 표본이 작아지면 무작위 실험(RCT)에 *편향(bias)*이 생기나요, 아니면 +8점 주변의 *분산(spread)*만 넓어지나요?
+:::

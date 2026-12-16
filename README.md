@@ -1,22 +1,25 @@
 # Practical Causal Inference for Beginners with R
 
-An open, simulation-driven Quarto Book introducing causal inference from first principles using R and `ggplot2`.
+**A Guide for Applied Research** (*실전 연구를 위한 지침서*) — a bilingual (English / Korean) Quarto Book introducing causal inference from first principles using R and `ggplot2`.
 
-- **Live Book (GitHub Pages):** https://idlhy0218.github.io/practical-causal-inference-r/
+- **Live Book (English):** https://idlhy0218.github.io/practical-causal-inference-r/
+- **Live Book (한국어):** https://idlhy0218.github.io/practical-causal-inference-r/ko/
 - **Author:** Heeyoung Lee
 
 > **AI Assistance Note:** This book was developed with AI assistance for drafting, R simulation code, logo/theme design, and Quarto publishing setup, with all content and code reviewed and verified by the author.
 
+## Bilingual Structure
+
+- **English edition (`/`):** `_quarto.yml`, `index.qmd`, `chapters/*.qmd`, `_freeze/`
+- **Korean edition (`/ko/`):** `ko/_quarto.yml`, `ko/index.qmd`, `ko/chapters/*.qmd`, `ko/_freeze/`
+- Every page includes a persistent top-right **English | 한글** toggle (`assets/lang-switch.html`) that jumps directly to the matching chapter in the other language.
+
 ## How to update this book
 
-1. **Edit or add a chapter** in `chapters/` (e.g., `chapters/02_dags.qmd`) and register it in `_quarto.yml`.
-2. **If you changed R code**, render locally once so `_freeze/` updates with the latest R output:
+1. **Edit or add matching chapters** in `chapters/` (English) and `ko/chapters/` (Korean), and register them in `_quarto.yml` and `ko/_quarto.yml`.
+2. **If you changed R code**, render locally once so `_freeze/` and `ko/_freeze/` update with the latest R output:
    ```powershell
    quarto render
+   quarto render ko
    ```
-   *(If you only edited prose or math, you can skip `quarto render`—or even edit directly on GitHub.)*
-3. **Commit and push to `main`** (including `_freeze/` when R code changed). GitHub Actions (`.github/workflows/publish.yml`) automatically builds and deploys the website in ~1 minute.
-
-## One-time GitHub Pages setup
-
-In GitHub repository **Settings → Pages → Build and deployment**, set **Source** to **GitHub Actions**.
+3. **Commit and push to `main`** (including `_freeze/` and `ko/_freeze/`). GitHub Actions automatically builds and publishes both English and Korean editions in ~1 minute.

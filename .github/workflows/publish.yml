@@ -24,8 +24,11 @@ jobs:
       - name: Set up Quarto
         uses: quarto-dev/quarto-actions/setup@v2
 
-      - name: Render Quarto Book (uses frozen R outputs in _freeze/)
+      - name: Render English Quarto Book (uses _freeze/)
         run: quarto render
+
+      - name: Render Korean Quarto Book into _book/ko (uses ko/_freeze/)
+        run: quarto render ko
 
       - name: Upload GitHub Pages artifact
         uses: actions/upload-pages-artifact@v3

@@ -37,7 +37,7 @@ $line-height-base:       1.72;
 
 /*-- scss:rules --*/
 
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;0,8..60,700;1,8..60,400&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Noto+Sans+KR:wght@400;500;600;700&family=Noto+Serif+KR:wght@400;600;700&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;0,8..60,700;1,8..60,400&display=swap');
 
 // Crisp readable editorial prose
 body {
@@ -165,4 +165,62 @@ figcaption.figure-caption,
   font-size: 0.88rem;
   color: $ink-muted;
   margin-top: 0.5rem;
+}
+
+// Top-right persistent English | 한글 switcher pill
+.lang-switch-bar {
+  position: fixed;
+  top: 14px;
+  right: 20px;
+  z-index: 1060;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  background-color: rgba(255, 251, 247, 0.95);
+  border: 1px solid $rule-soft;
+  border-radius: 999px;
+  box-shadow: 0 2px 8px rgba(38, 36, 34, 0.08);
+  backdrop-filter: blur(6px);
+  font-family: $font-family-sans-serif;
+}
+
+.lang-switch-bar .lang-btn {
+  display: inline-block;
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  line-height: 1.25;
+  color: $dancheong-indigo;
+  text-decoration: none;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.lang-switch-bar .lang-btn:hover {
+  background-color: #FCEEEB;
+  color: $dancheong-vermilion;
+  text-decoration: none;
+}
+
+.lang-switch-bar .lang-btn.active {
+  background-color: $dancheong-vermilion;
+  color: #FFFFFF;
+}
+
+// Add comfortable top offset to right TOC so fixed language pill never touches "On this page"
+#quarto-margin-sidebar {
+  padding-top: 2.6rem;
+}
+
+@media (max-width: 991.98px) {
+  .lang-switch-bar {
+    top: 8px;
+    right: 52px;
+    padding: 2px;
+  }
+  .lang-switch-bar .lang-btn {
+    padding: 3px 9px;
+    font-size: 0.74rem;
+  }
 }

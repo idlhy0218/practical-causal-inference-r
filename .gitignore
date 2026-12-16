@@ -1,6 +1,6 @@
 # Quarto build artifacts (GitHub Actions builds _book/ automatically)
 /_book/
-/.quarto/
+.quarto/
 
 # R / RStudio local session files
 .Rproj.user/
@@ -15,3 +15,5 @@ desktop.ini
 ~$*
 
 **/*.quarto_ipynb
+
+/.quarto/

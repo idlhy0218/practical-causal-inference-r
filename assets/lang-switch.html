@@ -1,0 +1,33 @@
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+  var path = window.location.pathname;
+  var hash = window.location.hash || "";
+  var isKo = /\/ko(\/|$)/.test(path);
+
+  var enHref, koHref;
+  if (isKo) {
+    enHref = path.replace(/\/ko(\/|$)/, "/");
+    koHref = path;
+  } else {
+    var baseMatch = path.match(/^(.*\/(?:practical-causal-inference-r|_book))\//);
+    if (baseMatch) {
+      var base = baseMatch[1];
+      var rest = path.slice(base.length);
+      koHref = base + "/ko" + rest;
+    } else {
+      koHref = "/ko" + (path.startsWith("/") ? path : "/" + path);
+    }
+    enHref = path;
+  }
+
+  var nav = document.createElement("div");
+  nav.className = "lang-switch-bar";
+  nav.setAttribute("role", "navigation");
+  nav.setAttribute("aria-label", "Language switch");
+  nav.innerHTML =
+    '<a class="lang-btn' + (isKo ? "" : " active") + '" href="' + enHref + hash + '">English</a>' +
+    '<a class="lang-btn' + (isKo ? " active" : "") + '" href="' + koHref + hash + '">한글</a>';
+
+  document.body.appendChild(nav);
+});
+</script>

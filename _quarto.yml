@@ -1,5 +1,9 @@
 project:
   type: book
+  output-dir: _book
+  render:
+    - index.qmd
+    - chapters/*.qmd
 
 execute:
   freeze: auto
@@ -9,7 +13,7 @@ execute:
 
 book:
   title: "Practical Causal Inference for Beginners with R"
-  subtitle: "From Correlation to Causation Through Intuition, Math, and Simulation"
+  subtitle: "A Guide for Applied Research"
   author: "Heeyoung Lee"
   date: last-modified
   date-format: "YYYY-MM-DD"
@@ -50,3 +54,4 @@ format:
     fig-align: center
     fig-dpi: 300
     smooth-scroll: true
+    include-after-body: assets/lang-switch.html

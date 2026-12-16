@@ -1,0 +1,60 @@
+project:
+  type: book
+  output-dir: ../_book/ko
+
+lang: ko
+
+execute:
+  freeze: auto
+  echo: true
+  warning: false
+  message: false
+
+knitr:
+  opts_chunk:
+    dev: ragg_png
+
+book:
+  title: "R로 배우는 실전 인과추론 입문"
+  subtitle: "실전 연구를 위한 지침서"
+  author: "이희영 (Heeyoung Lee)"
+  date: last-modified
+  date-format: "YYYY-MM-DD"
+  site-url: https://idlhy0218.github.io/practical-causal-inference-r/ko/
+  repo-url: https://github.com/idlhy0218/practical-causal-inference-r
+  repo-branch: main
+  repo-actions: [edit, issue]
+  search: true
+  page-navigation: true
+  sidebar:
+    logo: assets/logo.png
+    logo-alt: "R로 배우는 실전 인과추론 입문 — 단청 정육각형 반사실 분기 로고"
+    style: docked
+    background: light
+    collapse-level: 2
+  chapters:
+    - index.qmd
+    - chapters/01_correlation_vs_causation.qmd
+
+format:
+  html:
+    theme:
+      - cosmo
+      - ../assets/custom.scss
+    toc: true
+    toc-depth: 3
+    toc-title: "이 페이지 목차"
+    number-sections: true
+    code-copy: true
+    code-fold: true
+    code-summary: "R 코드 보기"
+    code-tools:
+      source: false
+      toggle: true
+    code-overflow: wrap
+    highlight-style: github
+    html-math-method: mathjax
+    fig-align: center
+    fig-dpi: 300
+    smooth-scroll: true
+    include-after-body: ../assets/lang-switch.html
