@@ -18,7 +18,7 @@ Every chapter follows a consistent pedagogical sequence designed to build both c
 ### Part I. Foundations of Causal Inference *(Available Now)*
 
 - **Chapter 1 — Correlation Is Not Causation:** Description vs. prediction vs. causation, the missing-data counterfactual structure, selection bias decomposition, and why randomization eliminates baseline bias.
-- **Chapter 2 — The Potential Outcomes Framework:** Heterogeneous treatment effects, ATE vs. ATT vs. ATU vs. CATE, the complete three-term decomposition (selection bias plus sorting on gains), Consistency, and SUTVA with labor-market spillovers.
+- **Chapter 2 — The Potential Outcomes Framework:** Heterogeneous treatment effects, visual comparisons of ATE vs. ATT vs. ATU vs. CATE, the complete three-term decomposition (baseline selection bias plus sorting on gains), and intuitive foundations of Consistency and SUTVA.
 - **Chapter 3 — Causal Diagrams (DAGs) and Bad Controls:** Forks (confounders), chains (mediators), and colliders; the backdoor criterion; good, neutral, and bad controls; and why unobserved confounders motivate quasi-experimental designs.
 
 ### Part II. Experiments and Conditioning on Observables *(Planned)*

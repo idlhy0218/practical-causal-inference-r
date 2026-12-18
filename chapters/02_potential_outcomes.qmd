@@ -1,10 +1,10 @@
 # The Potential Outcomes Framework
 
-In Chapter 1, we simplified the world by assuming that tutoring added the exact same +8 points to every student's exam score. Real economic and social policies rarely work that uniformly. A job-training program may lift annual earnings substantially for young workers switching out of low-wage retail, offer modest gains for mid-career workers, and provide near-zero benefit to experienced tradespeople who already command steady wages.
+In Chapter 1, we made a convenient simplification: we assumed that the university tutoring program added the exact same +8 points to every student's final exam score. Real education and social policies rarely work that uniformly. Weekly one-on-one tutoring may raise a struggling student's score by +12 points, while giving an already-prepared student only +2 extra points.
 
-Once treatment effects differ across individuals, three practical questions arise immediately. First, which average effect should a policy researcher report when every person gains a different amount? Second, even if baseline selection bias is zero, can self-selection still bias our estimate of the population average effect? Third, what happens when treating one person changes the outcome of someone else in the same labor market or neighborhood?
+Once treatment effects differ across individuals, three practical questions immediately come up. First, when every student gains a different amount, what single number should we report as "the effect of tutoring"? Second, even if tutored and untutored students had the exact same average score without tutoring, can a naive comparison still miss the class-wide average effect? Third, what quiet assumptions are hidden behind simply writing $Y_i(1)$ and $Y_i(0)$?
 
-In this chapter, we generalize the potential outcomes framework to answer all three questions: we define the four core causal estimands (**ATE**, **ATT**, **ATU**, and **CATE**), derive the complete **three-term naive decomposition** including sorting on gains (the economic Roy model), and simulate what happens when the **Stable Unit Treatment Value Assumption (SUTVA)** breaks down under labor-market spillovers.
+In this chapter, we stay inside the **same university tutoring example from Chapter 1** and relax the constant-effect assumption. We introduce the four core causal estimands (**ATE**, **ATT**, **ATU**, and **CATE**) with a simple visual diagram, derive the complete **three-term naive decomposition**, simulate how different enrollment patterns separate ATT from ATE in R, and briefly unpack the two foundational assumptions bundled into **SUTVA**.
 
 ```{r}
 #| label: setup-ch2
@@ -37,46 +37,147 @@ theme_book <- theme_minimal(base_size = 11) +
   )
 ```
 
-## Beyond Constant Effects: The Four Core Estimands
+## Beyond Constant Effects: ATE, ATT, ATU, and CATE
 
-Suppose a municipal workforce agency offers a free 12-week technical job-training program ($D_i = 1$ if worker $i$ enrolls, $D_i = 0$ otherwise) and tracks annual earnings $Y_i$ (measured in thousands of dollars) one year later. Every worker $i$ has an individual causal effect:
+Recall our statistics course from Chapter 1: $D_i = 1$ if student $i$ attends tutoring ($D_i = 0$ otherwise), and $Y_i$ is student $i$'s final exam score. Every student has an individual causal effect:
 
 $$\tau_i = Y_i(1) - Y_i(0)$$
 
-When $\tau_i$ varies across individuals—called **heterogeneous treatment effects**—there is no single universal treatment effect. Instead, applied researchers choose a target parameter, or **estimand**, that matches their policy question.
+When $\tau_i$ varies from student to student—called **heterogeneous treatment effects**—there is no single universal gain. Instead, researchers define a specific target summary, called an **estimand**, that matches their policy question (@tbl-estimands).
 
-| Estimand | Formula | Plain-language meaning | Policy question it answers |
+| Estimand | Formula | Who gets averaged? | Tutoring policy question it answers |
 |:---|:---|:---|:---|
-| **ATE** | $E[Y_i(1) - Y_i(0)]$ | Average effect across *all* workers in the population. | What happens if we make the training program mandatory for everyone? |
-| **ATT** | $E[Y_i(1) - Y_i(0) \mid D_i = 1]$ | Average effect among workers who *actually enrolled*. | Did the program pay off for the people who chose to take it? |
-| **ATU** | $E[Y_i(1) - Y_i(0) \mid D_i = 0]$ | Average effect among workers who *did not enroll*. | How much would non-participants benefit if we expanded outreach to recruit them? |
-| **CATE($x$)** | $E[Y_i(1) - Y_i(0) \mid X_i = x]$ | Average effect for a specific subgroup with characteristic $X_i = x$. | Does training raise earnings more for early-career workers than for senior workers? |
+| **ATE** | $E[Y_i(1) - Y_i(0)]$ | **All students** in the course. | What happens if the university makes tutoring mandatory for everyone? |
+| **ATT** | $E[Y_i(1) - Y_i(0) \mid D_i = 1]$ | **Only tutored students** ($D_i = 1$). | How much did tutoring actually help the students who chose to enroll? |
+| **ATU** | $E[Y_i(1) - Y_i(0) \mid D_i = 0]$ | **Only untutored students** ($D_i = 0$). | How much would non-attendees gain if we persuaded them to join? |
+| **CATE($x$)** | $E[Y_i(1) - Y_i(0) \mid X_i = x]$ | Students in a **specific subgroup** ($X_i = x$). | Does tutoring help low-preparation students more than high-preparation students? |
 
-: The four primary causal estimands in applied economics and social science. {#tbl-estimands}
+: The four primary causal estimands illustrated with the university tutoring program. {#tbl-estimands}
 
-Because every worker belongs to either the treated group ($D_i = 1$, share $\pi = P(D_i = 1)$) or the untreated group ($D_i = 0$, share $1 - \pi$), the population ATE is always a weighted average of ATT and ATU:
+### Visualizing Who Gets Averaged in Each Estimand
+
+The easiest way to remember ATE, ATT, ATU, and CATE is to look at a small class of **12 students** whose individual tutoring gains $\tau_i$ are known (@fig-estimands-diagram). Students `S01` to `S06` started with **low prior preparation** (and gain +10 to +14 points from tutoring), whereas students `S07` to `S12` started with **high prior preparation** (and gain only +2 to +6 points). Suppose struggling students sign up at higher rates: five low-preparation students (`S01`–`S05`) and one high-preparation student (`S07`) attend tutoring ($D_i = 1$), while the other six students do not ($D_i = 0$).
+
+Each panel in @fig-estimands-diagram highlights **exactly which students are included in the average** for that estimand—all other students are dimmed in light gray.
+
+```{r}
+#| label: fig-estimands-diagram
+#| fig-cap: "A visual guide to ATE, ATT, ATU, and CATE on a 12-student statistics class. Every panel shows the exact same 12 individual tutoring gains, changing only which subset of students is averaged: ATE averages all 12 students (+8.0), ATT averages only the 6 tutored students (+11.0), ATU averages only the 6 untutored students (+5.0), and CATE averages separately within low-preparation (+12.0) and high-preparation (+4.0) subgroups."
+#| fig-width: 10.6
+#| fig-height: 7.2
+
+class12 <- tibble(
+  student = factor(sprintf("S%02d", 1:12), levels = sprintf("S%02d", 1:12)),
+  prep    = c(rep("Low prep", 6), rep("High prep", 6)),
+  treated = c(1, 1, 1, 1, 1, 0,  1, 0, 0, 0, 0, 0),
+  tau     = c(14, 13, 12, 11, 10, 12,  6, 5, 4, 4, 3, 2)
+) |>
+  mutate(x_pos = row_number())
+
+make_estimand_panel <- function(df, title, subtitle, fill_vals, hlines_df) {
+  ggplot(df, aes(x = student, y = tau, fill = role)) +
+    geom_col(width = 0.64, show.legend = FALSE) +
+    geom_text(aes(label = paste0("+", tau), color = text_col),
+              vjust = -0.45, size = 2.9, fontface = "bold", show.legend = FALSE) +
+    geom_segment(data = hlines_df,
+                 aes(x = xmin, xend = xmax, y = yval, yend = yval, color = lcol),
+                 linetype = "dashed", linewidth = 0.95, inherit.aes = FALSE, show.legend = FALSE) +
+    geom_label(data = hlines_df,
+               aes(x = lx, y = ly, label = ltext, color = lcol),
+               size = 3.0, fontface = "bold", fill = "white", label.size = 0.3,
+               inherit.aes = FALSE, show.legend = FALSE) +
+    scale_fill_manual(values = fill_vals) +
+    scale_color_identity() +
+    coord_cartesian(ylim = c(0, 17.5)) +
+    labs(title = title, subtitle = subtitle, x = NULL, y = "Individual gain (points)") +
+    theme_book +
+    theme(axis.text.x = element_text(size = 8.3))
+}
+
+# Panel A: ATE (All 12 students)
+df_ate <- class12 |> mutate(role = "in", text_col = "#262422")
+p_ate <- make_estimand_panel(
+  df_ate,
+  "A. ATE — Average across ALL 12 students",
+  "Every student counts equally -> (72 + 24) / 12 = +8.0",
+  c("in" = col_jade),
+  tibble(xmin = 0.5, xmax = 12.5, yval = 8.0, lx = 9.8, ly = 11.4,
+         ltext = "ATE = +8.0 pts", lcol = col_jade)
+)
+
+# Panel B: ATT (Only tutored students D = 1)
+df_att <- class12 |>
+  mutate(role = ifelse(treated == 1, "in", "out"),
+         text_col = ifelse(treated == 1, "#262422", "#B5ACA2"))
+p_att <- make_estimand_panel(
+  df_att,
+  "B. ATT — Average across TUTORED students (D = 1)",
+  "Only the 6 enrollees (S01-S05, S07) -> 66 / 6 = +11.0",
+  c("in" = col_vermilion, "out" = "#E3DDD5"),
+  tibble(xmin = 0.5, xmax = 12.5, yval = 11.0, lx = 9.8, ly = 14.0,
+         ltext = "ATT = +11.0 pts", lcol = col_vermilion)
+)
+
+# Panel C: ATU (Only untutored students D = 0)
+df_atu <- class12 |>
+  mutate(role = ifelse(treated == 0, "in", "out"),
+         text_col = ifelse(treated == 0, "#262422", "#B5ACA2"))
+p_atu <- make_estimand_panel(
+  df_atu,
+  "C. ATU — Average across UNTUTORED students (D = 0)",
+  "Only the 6 non-enrollees (S06, S08-S12) -> 30 / 6 = +5.0",
+  c("in" = col_indigo, "out" = "#E3DDD5"),
+  tibble(xmin = 0.5, xmax = 12.5, yval = 5.0, lx = 3.2, ly = 8.2,
+         ltext = "ATU = +5.0 pts", lcol = col_indigo)
+)
+
+# Panel D: CATE (Subgroups by prior preparation)
+df_cate <- class12 |> mutate(role = prep, text_col = "#262422")
+p_cate <- make_estimand_panel(
+  df_cate,
+  "D. CATE(X) — Separate averages by subgroup",
+  "Low prep (S01-S06) vs. High prep (S07-S12)",
+  c("Low prep" = col_gold, "High prep" = col_indigo),
+  tibble(
+    xmin  = c(0.5, 6.5),
+    xmax  = c(6.5, 12.5),
+    yval  = c(12.0, 4.0),
+    lx    = c(3.5, 9.5),
+    ly    = c(16.1, 8.8),
+    ltext = c("CATE(Low) = +12.0", "CATE(High) = +4.0"),
+    lcol  = c(col_gold, col_indigo)
+  )
+) +
+  geom_vline(xintercept = 6.5, linetype = "dotted", color = "#5C5752", linewidth = 0.7)
+
+(p_ate + p_att) / (p_atu + p_cate)
+```
+
+Notice how cleanly the four numbers connect. Because half of the 12 students attended tutoring ($\pi = 6/12 = 0.5$) and half did not ($1 - \pi = 0.5$), the overall **ATE** is always the weighted average of **ATT** and **ATU**:
 
 $$\text{ATE} = \pi \cdot \text{ATT} + (1 - \pi) \cdot \text{ATU}$$
 
 Where:
 
-- $\pi = P(D_i = 1)$ is the proportion of the population that receives treatment.
-- $1 - \pi = P(D_i = 0)$ is the proportion of the population that remains untreated.
+- $\pi = P(D_i = 1)$ is the share of students who attend tutoring.
+- $1 - \pi = P(D_i = 0)$ is the share of students who do not attend tutoring.
+
+Check on our 12-student class: $0.5 \times 11.0 + 0.5 \times 5.0 = 5.5 + 2.5 = \mathbf{+8.0} = \text{ATE}$.
 
 ::: {.callout-note}
-## Key Intuition: Why the Choice of Estimand Matters
-If a voluntary training program attracts workers who stand to gain \$8,000 ($\text{ATT} = 8$) while non-enrollees would gain only \$2,000 ($\text{ATU} = 2$), both numbers are true causal effects—they simply describe different people. Using an accurate ATT to forecast the return to a **universal mandate** overstates what the newly recruited non-enrollees will gain.
+## Key Intuition: Why Naming Your Estimand Matters
+In @fig-estimands-diagram, both **ATT (+11.0 points)** and **ATU (+5.0 points)** are genuine causal effects—they simply describe different groups of students. If a dean uses the impressive +11-point return among voluntary enrollees (ATT) to forecast what will happen if tutoring becomes **mandatory for the whole course** (ATE = +8.0), the dean will overpredict the gain among the newly mandated high-preparation students, who only gain +5.0 points on average.
 :::
 
 ## The Complete Three-Term Naive Decomposition
 
-In Chapter 1, we decomposed the naive difference in means into $\text{ATT} + \text{Selection bias}$. When treatment effects are heterogeneous ($\text{ATT} \neq \text{ATU}$), the naive comparison differs from the population **ATE** for *two* distinct reasons rather than one.
+In Chapter 1, we decomposed the naive difference in means into $\text{ATT} + \text{Selection bias}$. Once tutoring gains vary across students ($\text{ATT} \neq \text{ATU}$), the naive comparison differs from the class-wide **ATE** for *two* separate reasons rather than one.
 
-Start from the identity $\text{ATE} = \pi \cdot \text{ATT} + (1 - \pi) \cdot \text{ATU}$ and solve for $\text{ATT}$:
+Start from $\text{ATE} = \pi \cdot \text{ATT} + (1 - \pi) \cdot \text{ATU}$ and rewrite $\text{ATT}$ as:
 
 $$\text{ATT} = \text{ATE} + (1 - \pi)(\text{ATT} - \text{ATU})$$
 
-Now substitute this expression for $\text{ATT}$ into Chapter 1's equation $\hat{\Delta}_{\text{naive}} = \text{ATT} + \text{Selection bias}$:
+Substitute this expression into Chapter 1's equation $\hat{\Delta}_{\text{naive}} = \text{ATT} + \text{Selection bias}$:
 
 $$
 \begin{aligned}
@@ -89,81 +190,80 @@ $$
 
 Where:
 
-- **True ATE** is the average gain across the entire population.
-- **Baseline selection bias** compares what trainees and non-trainees would earn *without* training ($Y_i(0)$).
-- **Heterogeneous treatment effect (HTE) bias**, $(1 - \pi)(\text{ATT} - \text{ATU})$, appears whenever people who benefit more from treatment are more likely to enroll ($\text{ATT} > \text{ATU}$)—or vice versa. In labor economics, rational self-selection based on expected gains is known as the **Roy model** (Roy, 1951).
+- **True ATE** is the average tutoring gain across the whole class.
+- **Baseline selection bias** is the gap in what tutored and untutored students *would have scored without tutoring* ($Y_i(0)$).
+- **Heterogeneous treatment effect (HTE) bias**, $(1 - \pi)(\text{ATT} - \text{ATU})$, appears whenever students who benefit more from tutoring are also more likely to enroll ($\text{ATT} > \text{ATU}$)—a pattern economists call **sorting on gains** (or the Roy model).
 
 ::: {.callout-important}
 ## Key Intuition: Even Zero Baseline Selection Bias Does Not Guarantee ATE
-Suppose treated and untreated workers would earn the *exact same* baseline wage without training, so baseline selection bias is zero. If workers choose to enroll because they privately expect a large personal return ($\text{ATT} > \text{ATU}$), the naive difference in means recovers **ATT**, not **ATE**. It overstates the population-wide ATE by $(1 - \pi)(\text{ATT} - \text{ATU})$.
+Suppose tutored and untutored students had the *exact same* average baseline score without tutoring, so baseline selection bias is zero. If students who know that one-on-one tutoring works well for their learning style are the ones who sign up ($\text{ATT} > \text{ATU}$), the naive comparison recovers **ATT**, not **ATE**. It sits above the class-wide ATE by exactly $(1 - \pi)(\text{ATT} - \text{ATU})$.
 :::
 
-### Step-by-Step Numeric Walkthrough: Pure Sorting on Gains
+### Step-by-Step Numeric Walkthrough: Zero Baseline Bias, Pure Sorting on Gains
 
-Consider six workers (earnings in thousands of dollars) in a world with **zero baseline selection bias**—trainees and non-trainees have the exact same average untreated earnings ($30k)—yet workers with larger personal gains choose to enroll:
+Check the algebra on six students from our statistics class. Here, tutored and untutored students have the **exact same** average score without tutoring (70 points, so baseline selection bias is 0), yet students who gain more from tutoring chose to enroll (@tbl-hand-calc-ch2):
 
-| Worker $i$ | Enrolled ($D_i$) | Untreated Earnings $Y_i(0)$ | Treated Earnings $Y_i(1)$ | Individual Gain $\tau_i$ | Observed Earnings $Y_i$ |
+| Student $i$ | Tutored ($D_i$) | Score without Tutoring $Y_i(0)$ | Score with Tutoring $Y_i(1)$ | Individual Gain $\tau_i$ | Observed Score $Y_i$ |
 |:---:|:---:|:---:|:---:|:---:|:---:|
-| 1 | 1 (Yes) | 28 | 36 | +8 | 36 |
-| 2 | 1 (Yes) | 30 | 36 | +6 | 36 |
-| 3 | 1 (Yes) | 32 | 42 | +10 | 42 |
-| 4 | 0 (No) | 28 | 30 | +2 | 28 |
-| 5 | 0 (No) | 30 | 30 | 0 | 30 |
-| 6 | 0 (No) | 32 | 36 | +4 | 32 |
+| 1 | 1 (Yes) | 68 | 80 | +12 | 80 |
+| 2 | 1 (Yes) | 70 | 80 | +10 | 80 |
+| 3 | 1 (Yes) | 72 | 86 | +14 | 86 |
+| 4 | 0 (No) | 68 | 70 | +2 | 68 |
+| 5 | 0 (No) | 70 | 74 | +4 | 70 |
+| 6 | 0 (No) | 72 | 78 | +6 | 72 |
 
-: Six-worker walkthrough illustrating pure sorting on gains with zero baseline selection bias (earnings in $1,000s). {#tbl-roy-walkthrough}
+: Six-student walkthrough illustrating pure sorting on gains with zero baseline selection bias. {#tbl-hand-calc-ch2}
 
-Calculate each term by hand:
+Compute each piece by hand:
 
-1. **Treatment share:** $\pi = 3/6 = 0.50$, so $1 - \pi = 0.50$.
-2. **Naive difference in means:** Trainees average $(36 + 36 + 42)/3 = 38$; non-trainees average $(28 + 30 + 32)/3 = 30$. Thus $\hat{\Delta}_{\text{naive}} = 38 - 30 = +8.0$.
-3. **True ATT and ATU:** Trainees gain $(8 + 6 + 10)/3 = +8.0$ ($\text{ATT} = 8.0$); non-trainees would gain $(2 + 0 + 4)/3 = +2.0$ ($\text{ATU} = 2.0$).
-4. **True ATE:** $\text{ATE} = 0.50(8.0) + 0.50(2.0) = +5.0$.
-5. **Baseline selection bias:** $E[Y(0) \mid D = 1] - E[Y(0) \mid D = 0] = 30 - 30 = 0.0$.
-6. **HTE bias (sorting on gains):** $(1 - \pi)(\text{ATT} - \text{ATU}) = 0.50 \times (8.0 - 2.0) = +3.0$.
-7. **Exact check:** $\text{ATE} + \text{Baseline bias} + \text{HTE bias} = 5.0 + 0.0 + 3.0 = +8.0 = \hat{\Delta}_{\text{naive}}$.
+1. **Share tutored:** $\pi = 3/6 = 0.50$, so $1 - \pi = 0.50$.
+2. **Naive difference in means:** Tutored students average $(80 + 80 + 86)/3 = 82$; untutored students average $(68 + 70 + 72)/3 = 70$. Thus $\hat{\Delta}_{\text{naive}} = 82 - 70 = +12.0$ points.
+3. **True ATT and ATU:** Tutored students gain $(12 + 10 + 14)/3 = +12.0$ ($\text{ATT} = 12.0$); untutored students would gain $(2 + 4 + 6)/3 = +4.0$ ($\text{ATU} = 4.0$).
+4. **True ATE:** $\text{ATE} = 0.50(12.0) + 0.50(4.0) = +8.0$ points.
+5. **Baseline selection bias:** $E[Y(0) \mid D = 1] - E[Y(0) \mid D = 0] = 70 - 70 = 0.0$ points.
+6. **HTE bias (sorting on gains):** $(1 - \pi)(\text{ATT} - \text{ATU}) = 0.50 \times (12.0 - 4.0) = +4.0$ points.
+7. **Exact check:** $\text{ATE} + \text{Baseline bias} + \text{HTE bias} = 8.0 + 0.0 + 4.0 = +12.0 = \hat{\Delta}_{\text{naive}}$.
 
-Even though both groups started at the exact same $30k baseline, comparing observed wages yields **$8,000**, which matches the **ATT** but overstates the **$5,000 population ATE** by **$3,000**.
+Even though both groups started at the exact same 70-point baseline, the naive comparison yields **+12.0 points** (the **ATT**), overstating the **+8.0-point class-wide ATE** by **+4.0 points**.
 
-## Simulating Heterogeneous Effects and Sorting Regimes in R
+## Watching Heterogeneity and Sorting Work in R
 
-Let us simulate a labor market of $N = 2{,}000$ workers (annual earnings in thousands of dollars) where treatment gains vary systematically with prior work experience and idiosyncratic worker suitability:
+Let us return to Chapter 1's simulated statistics course—now with $N = 2{,}000$ students—and change **only one equation** from Chapter 1: instead of a flat +8 points for everyone, tutoring now helps lower-preparation students more than higher-preparation students, plus an individual learning-style fit component $\eta_i$:
 
 $$
 \begin{aligned}
-\text{Exp}_i &\sim \text{Uniform}(0, 20) && \text{(years of prior work experience)} \\
-U_i &\sim \mathcal{N}(0, 1) && \text{(unobserved baseline productivity)} \\
-\tau_i &= 8.0 - 0.30\,\text{Exp}_i + \eta_i, \quad \eta_i \sim \mathcal{N}(0, 2.0^2) && \text{(heterogeneous individual return to training)} \\
-Y_i(0) &= 32 + 1.1\,\text{Exp}_i + 4.5\,U_i + \varepsilon_i, \quad \varepsilon_i \sim \mathcal{N}(0, 3.0^2) && \text{(untreated annual earnings, \$1,000s)} \\
-Y_i(1) &= Y_i(0) + \tau_i && \text{(treated annual earnings, \$1,000s)}
+Z_i &\sim \mathcal{N}(0, 1) && \text{(standardized prior preparation, same as Ch. 1)} \\
+Y_i(0) &= 74 + 10\,Z_i + \varepsilon_i, \quad \varepsilon_i \sim \mathcal{N}(0, 5^2) && \text{(baseline score without tutoring, same as Ch. 1)} \\
+\tau_i &= 8.0 - 3.5\,Z_i + \eta_i, \quad \eta_i \sim \mathcal{N}(0, 2.5^2) && \text{(heterogeneous tutoring gain; class ATE = +8.0)} \\
+Y_i(1) &= Y_i(0) + \tau_i && \text{(score with tutoring)}
 \end{aligned}
 $$
 
-Notice that with $\text{Exp}_i \sim \text{Uniform}(0, 20)$, the mean experience is 10 years, so the theoretical population ATE is $8.0 - 0.30(10) = +5.0$ ($5,000/year). Early-career workers ($\text{Exp}_i = 0$) gain about **$8,000**, while 20-year veterans gain about **$2,000**.
+Because $E[Z_i] = 0$ and $E[\eta_i] = 0$, the overall class **ATE is still +8.0 points**, just like in Chapter 1. Now, however, a struggling student one standard deviation below the mean ($Z_i = -1$) gains about **+11.5 points**, whereas a strong student one standard deviation above the mean ($Z_i = +1$) gains about **+4.5 points**.
 
-We compare three enrollment mechanisms on the exact same 2,000 workers:
+We compare three enrollment patterns on the exact same 2,000 students:
 
 1. **Random assignment (RCT):** $P(D_i = 1) = 0.50$.
-2. **Sorting on baseline ($U_i$):** Lower-productivity workers enroll more often ($P(D_i = 1 \mid U_i) = \text{logit}^{-1}(-1.4\,U_i)$).
-3. **Sorting on gains (Roy model):** Workers with higher personal returns $\tau_i$ enroll more often ($P(D_i = 1 \mid \tau_i) = \text{logit}^{-1}(0.55(\tau_i - 5))$).
+2. **Struggling students enroll (negative $Z_i$):** Students with lower prior preparation enroll at much higher rates, $P(D_i = 1 \mid Z_i) = \text{logit}^{-1}(-1.5\,Z_i)$.
+3. **Sorting purely on learning-style fit ($\eta_i$):** Students who privately know tutoring clicks with their learning style ($\eta_i > 0$) enroll more often, $P(D_i = 1 \mid \eta_i) = \text{logit}^{-1}(0.75\,\eta_i)$—completely independent of baseline score $Y_i(0)$!
 
 ```{r}
-#| label: sim-heterogeneous-workers
+#| label: sim-heterogeneous-students
 
 set.seed(2026)
 n <- 2000
 
-workers <- tibble(
-  id   = 1:n,
-  exp  = runif(n, 0, 20),
-  u    = rnorm(n, 0, 1),
-  tau  = 8.0 - 0.30 * exp + rnorm(n, 0, 2.0),
-  y0   = 32 + 1.1 * exp + 4.5 * u + rnorm(n, 0, 3.0),
-  y1   = y0 + tau,
+students2 <- tibble(
+  id         = 1:n,
+  prior_prep = rnorm(n, mean = 0, sd = 1),
+  fit_eta    = rnorm(n, mean = 0, sd = 2.5),
+  tau        = 8.0 - 3.5 * prior_prep + fit_eta,
+  y0         = 74 + 10 * prior_prep + rnorm(n, mean = 0, sd = 5),
+  y1         = y0 + tau,
   # Three enrollment regimes
   d_rct      = rbinom(n, 1, 0.50),
-  d_baseline = rbinom(n, 1, plogis(-1.4 * u)),
-  d_roy      = rbinom(n, 1, plogis(0.55 * (tau - 5)))
+  d_struggle = rbinom(n, 1, plogis(-1.5 * prior_prep)),
+  d_fit      = rbinom(n, 1, plogis(0.75 * fit_eta))
 )
 
 decompose_regime <- function(df, d_col, label) {
@@ -177,79 +277,79 @@ decompose_regime <- function(df, d_col, label) {
   hte_bias <- (1 - pi) * (att - atu)
   naive    <- mean(y[d == 1]) - mean(y[d == 0])
   tibble(
-    Regime = label,
-    `Share Treated` = round(pi, 2),
-    `True ATE` = round(ate, 2),
-    `True ATT` = round(att, 2),
-    `True ATU` = round(atu, 2),
+    Regime          = label,
+    `Share Tutored` = round(pi, 2),
+    `True ATE`      = round(ate, 2),
+    `True ATT`      = round(att, 2),
+    `True ATU`      = round(atu, 2),
     `Baseline Bias` = round(sel_bias, 2),
-    `HTE Bias` = round(hte_bias, 2),
-    `Naive Diff` = round(naive, 2)
+    `HTE Bias`      = round(hte_bias, 2),
+    `Naive Diff`    = round(naive, 2)
   )
 }
 
 regime_tbl <- bind_rows(
-  decompose_regime(workers, "d_rct",      "1. Random assignment (RCT)"),
-  decompose_regime(workers, "d_baseline", "2. Sorting on baseline (U)"),
-  decompose_regime(workers, "d_roy",      "3. Sorting on gains (Roy model)")
+  decompose_regime(students2, "d_rct",      "1. Random assignment (RCT)"),
+  decompose_regime(students2, "d_struggle", "2. Struggling students enroll"),
+  decompose_regime(students2, "d_fit",      "3. Sorting on learning-style fit")
 )
 
 kable(regime_tbl, align = c("l", rep("r", 7)),
-      caption = "Exact three-term decomposition across three enrollment regimes (N = 2,000 workers, earnings in $1,000s).")
+      caption = "Exact three-term decomposition across three enrollment regimes in the tutoring class (N = 2,000 students).")
 ```
 
-Visualizing the individual returns under Roy-model sorting reveals how a single policy can have sharply different ATU, ATE, and ATT values (@fig-heterogeneity-estimands).
+@fig-heterogeneity-tutoring visualizes the heterogeneous gains when struggling students enroll (Regime 2): tutored students have a higher average gain (**ATT = +`r sprintf("%.2f", regime_tbl[["True ATT"]][2])`**) than untutored students (**ATU = +`r sprintf("%.2f", regime_tbl[["True ATU"]][2])`**), and the CATE line slopes clearly downward as prior preparation increases.
 
 ```{r}
-#| label: fig-heterogeneity-estimands
-#| fig-cap: "Treatment effect heterogeneity in the simulated job-training program (N = 2,000 workers). Panel A shows the distribution of individual earnings gains under Roy-model sorting: workers who enroll have much higher gains (ATT) than non-enrollees (ATU), placing the population ATE in between. Panel B plots the Conditional Average Treatment Effect (CATE) across years of prior experience, showing that training benefits early-career workers far more than senior workers."
+#| label: fig-heterogeneity-tutoring
+#| fig-cap: "Heterogeneous tutoring gains in the simulated statistics class (N = 2,000 students). Panel A shows that when struggling students enroll at higher rates, the distribution of individual gains among tutored students (ATT) sits well above that of untutored students (ATU), with the class-wide ATE in between. Panel B shows the Conditional Average Treatment Effect (CATE) across prior preparation: tutoring boosts lower-preparation students far more than already-prepared students."
 #| fig-width: 10.2
 #| fig-height: 4.5
 
-roy_df <- workers |>
-  mutate(group = factor(ifelse(d_roy == 1, "Enrolled (D = 1)", "Not enrolled (D = 0)"),
-                        levels = c("Not enrolled (D = 0)", "Enrolled (D = 1)")))
+st_df <- students2 |>
+  mutate(group = factor(ifelse(d_struggle == 1, "Tutored (D = 1)", "Not tutored (D = 0)"),
+                        levels = c("Not tutored (D = 0)", "Tutored (D = 1)")))
 
-ate_val <- mean(roy_df$tau)
-att_val <- mean(roy_df$tau[roy_df$d_roy == 1])
-atu_val <- mean(roy_df$tau[roy_df$d_roy == 0])
+ate_val <- mean(st_df$tau)
+att_val <- mean(st_df$tau[st_df$d_struggle == 1])
+atu_val <- mean(st_df$tau[st_df$d_struggle == 0])
 
-p_dist <- ggplot(roy_df, aes(x = tau, fill = group, color = group, linetype = group)) +
+p_dist <- ggplot(st_df, aes(x = tau, fill = group, color = group, linetype = group)) +
   geom_density(alpha = 0.30, linewidth = 0.85) +
   geom_vline(xintercept = atu_val, color = col_indigo,    linetype = "dotted", linewidth = 0.9) +
   geom_vline(xintercept = ate_val, color = col_jade,      linetype = "dashed", linewidth = 0.95) +
   geom_vline(xintercept = att_val, color = col_vermilion, linetype = "solid",  linewidth = 0.9) +
-  annotate("label", x = atu_val - 0.3, y = 0.195, label = sprintf("ATU\n%+.2f", atu_val),
+  annotate("label", x = atu_val - 0.5, y = 0.125, label = sprintf("ATU\n%+.2f", atu_val),
            hjust = 1, size = 2.9, fontface = "bold", color = col_indigo, fill = "white", label.size = 0.25) +
-  annotate("label", x = ate_val, y = 0.225, label = sprintf("ATE = %+.2f", ate_val),
+  annotate("label", x = ate_val, y = 0.150, label = sprintf("ATE = %+.2f", ate_val),
            hjust = 0.5, size = 2.9, fontface = "bold", color = col_jade, fill = "white", label.size = 0.25) +
-  annotate("label", x = att_val + 0.3, y = 0.195, label = sprintf("ATT\n%+.2f", att_val),
+  annotate("label", x = att_val + 0.5, y = 0.125, label = sprintf("ATT\n%+.2f", att_val),
            hjust = 0, size = 2.9, fontface = "bold", color = col_vermilion, fill = "white", label.size = 0.25) +
-  scale_fill_manual(values     = c("Not enrolled (D = 0)" = col_indigo, "Enrolled (D = 1)" = col_vermilion)) +
-  scale_color_manual(values    = c("Not enrolled (D = 0)" = col_indigo, "Enrolled (D = 1)" = col_vermilion)) +
-  scale_linetype_manual(values = c("Not enrolled (D = 0)" = "longdash", "Enrolled (D = 1)" = "solid")) +
-  coord_cartesian(ylim = c(0, 0.25)) +
+  scale_fill_manual(values     = c("Not tutored (D = 0)" = col_indigo, "Tutored (D = 1)" = col_vermilion)) +
+  scale_color_manual(values    = c("Not tutored (D = 0)" = col_indigo, "Tutored (D = 1)" = col_vermilion)) +
+  scale_linetype_manual(values = c("Not tutored (D = 0)" = "longdash", "Tutored (D = 1)" = "solid")) +
+  coord_cartesian(ylim = c(0, 0.168)) +
   labs(
-    title = "A. Distribution of individual gains under Roy sorting",
-    subtitle = "Workers with higher gains enroll at much higher rates",
-    x = expression("Individual causal gain " * tau[i] * " ($1,000s / year)"),
+    title = "A. Distribution of individual gains",
+    subtitle = "Struggling students enroll more often and gain more (ATT > ATE > ATU)",
+    x = expression("Individual tutoring gain " * tau[i] * " (exam points)"),
     y = "Density"
   ) +
   theme_book
 
-p_cate <- ggplot(roy_df, aes(x = exp, y = tau)) +
-  geom_point(aes(color = group, shape = group), alpha = 0.22, size = 1.4, show.legend = FALSE) +
+p_cate <- ggplot(st_df, aes(x = prior_prep, y = tau)) +
+  geom_point(aes(color = group, shape = group), alpha = 0.20, size = 1.4, show.legend = FALSE) +
   geom_smooth(method = "lm", color = col_jade, fill = col_jade, alpha = 0.18, linewidth = 1.2) +
   geom_hline(yintercept = ate_val, linetype = "dashed", color = "#5C5752", linewidth = 0.7) +
-  annotate("label", x = 15.5, y = ate_val + 1.8, label = sprintf("Overall ATE = +%0.2fk", ate_val),
+  annotate("label", x = 1.75, y = ate_val + 3.2, label = sprintf("Class ATE = +%0.2f pts", ate_val),
            size = 3.0, fontface = "bold", color = "#262422", fill = "white", label.size = 0.25) +
-  scale_color_manual(values = c("Not enrolled (D = 0)" = col_indigo, "Enrolled (D = 1)" = col_vermilion)) +
-  scale_shape_manual(values = c("Not enrolled (D = 0)" = 16, "Enrolled (D = 1)" = 17)) +
+  scale_color_manual(values = c("Not tutored (D = 0)" = col_indigo, "Tutored (D = 1)" = col_vermilion)) +
+  scale_shape_manual(values = c("Not tutored (D = 0)" = 16, "Tutored (D = 1)" = 17)) +
   labs(
     title = "B. Conditional Average Treatment Effect (CATE)",
-    subtitle = "Expected gain falls by $300 per additional year of prior experience",
-    x = "Prior work experience (years)",
-    y = expression("Individual gain " * tau[i] * " ($1,000s / year)")
+    subtitle = "Expected gain falls by 3.5 points per SD of prior preparation",
+    x = "Prior preparation (standardized Z)",
+    y = expression("Individual tutoring gain " * tau[i] * " (exam points)")
   ) +
   theme_book
 
@@ -257,11 +357,15 @@ p_cate <- ggplot(roy_df, aes(x = exp, y = tau)) +
   theme(legend.position = "bottom")
 ```
 
-Now compare how the three decomposition terms add up across the three enrollment regimes (@fig-three-term-decomp). Look closely at Panel 3 (Sorting on gains): because younger workers have both *higher gains* ($\tau_i$) and *lower baseline earnings* ($Y_i(0)$ increases with experience), Roy sorting creates **both** a negative baseline selection bias (`r sprintf("%+.2f", regime_tbl[["Baseline Bias"]][3])`k) and a positive HTE bias (`r sprintf("%+.2f", regime_tbl[["HTE Bias"]][3])`k) that pull the naive estimate in opposite directions.
+Now compare all three enrollment regimes side by side (@fig-three-term-decomp):
+
+- **Regime 1 (Random assignment):** Both baseline bias and HTE bias are close to zero, so the naive difference recovers **ATE (+8.0)**.
+- **Regime 2 (Struggling students enroll):** Because struggling students start further behind *and* benefit more from tutoring, we get a large negative baseline selection bias (`r sprintf("%+.2f", regime_tbl[["Baseline Bias"]][2])`) alongside a positive HTE bias (`r sprintf("%+.2f", regime_tbl[["HTE Bias"]][2])`).
+- **Regime 3 (Sorting on learning-style fit):** Baseline selection bias is nearly zero (`r sprintf("%+.2f", regime_tbl[["Baseline Bias"]][3])`), yet positive HTE bias (`r sprintf("%+.2f", regime_tbl[["HTE Bias"]][3])`) pushes the naive comparison up to **ATT (`r sprintf("%+.2f", regime_tbl[["True ATT"]][3])`)** instead of ATE!
 
 ```{r}
 #| label: fig-three-term-decomp
-#| fig-cap: "Visual anatomy of the three-term naive decomposition across three enrollment regimes (N = 2,000 workers). Only random assignment eliminates both baseline selection bias and heterogeneous treatment effect bias simultaneously."
+#| fig-cap: "Visual breakdown of the three-term naive decomposition across three enrollment regimes (N = 2,000 students). Only random assignment eliminates both baseline selection bias and heterogeneous treatment effect bias simultaneously."
 #| fig-width: 10.2
 #| fig-height: 4.5
 
@@ -275,9 +379,9 @@ decomp_long <- regime_tbl |>
 
 ggplot(decomp_long, aes(x = Component, y = Value, fill = Component)) +
   geom_hline(yintercept = 0, color = "#5C5752", linewidth = 0.5) +
-  geom_hline(yintercept = mean(workers$tau), linetype = "dashed", color = col_indigo, linewidth = 0.75) +
+  geom_hline(yintercept = mean(students2$tau), linetype = "dashed", color = col_indigo, linewidth = 0.75) +
   geom_col(width = 0.58, show.legend = FALSE) +
-  geom_text(aes(label = sprintf("%+.2f", Value),
+  geom_text(aes(label = sprintf("%+.1f", Value),
                 vjust = ifelse(Value >= 0, -0.45, 1.35)),
             size = 3.0, fontface = "bold", color = "#262422") +
   facet_wrap(~ Regime) +
@@ -285,184 +389,46 @@ ggplot(decomp_long, aes(x = Component, y = Value, fill = Component)) +
                                "Baseline Bias" = col_gold,
                                "HTE Bias"      = col_indigo,
                                "Naive Diff"    = col_vermilion)) +
-  coord_cartesian(ylim = c(-8.5, 9.5)) +
+  coord_cartesian(ylim = c(-14, 14.5)) +
   labs(
-    title = "Breaking Down the Naive Difference Across Three Sorting Regimes",
-    subtitle = "Naive Diff = True ATE + Baseline Bias + HTE Bias; dashed line marks True ATE",
+    title = "Breaking Down the Naive Difference Across Three Enrollment Regimes",
+    subtitle = "Naive Diff = True ATE + Baseline Bias + HTE Bias; dashed line marks True ATE (+8.0)",
     x = NULL,
-    y = "Annual earnings effect ($1,000s)"
+    y = "Exam points"
   ) +
   theme_book +
   theme(axis.text.x = element_text(size = 8.4))
 ```
 
-## Hidden Foundations: Consistency and SUTVA
-
-Before writing $Y_i(1)$ and $Y_i(0)$ as clean numbers indexed only by individual $i$'s own treatment $D_i$, we quietly rely on two foundational assumptions grouped by Donald Rubin (1980) into the **Stable Unit Treatment Value Assumption (SUTVA)**:
-
-1. **No hidden variations of treatment (Consistency):** There is only one version of $D_i = 1$ (or all variations produce the same potential outcome). If "job training" means a two-hour online brochure in one district and a 12-week mentored coding bootcamp in another, then $Y_i(1)$ is not well defined.
-2. **No interference between units:** Unit $i$'s outcome depends only on unit $i$'s own treatment $D_i$, not on the treatment assignments of other units $D_{-i}$:
-
-$$Y_i(D_1, D_2, \dots, D_N) = Y_i(D_i)$$
-
-Where $(D_1, \dots, D_N)$ is the entire vector of treatment assignments across all $N$ individuals in the market or population.
-
-### When SUTVA Fails: Labor-Market Displacement Simulation
-
-Interference is pervasive in economics and sociology. Vaccination protects unvaccinated neighbors (positive spillover), classmates' tutoring raises peer study norms (positive spillover), and job training in a small city can help trainees secure fixed local job openings *at the expense of* untrained job seekers (**negative displacement spillover**, documented empirically in French labor-market experiments by Crépon et al., 2013).
-
-Suppose we run a **perfectly randomized experiment** across local labor markets where we vary the fraction of workers assigned to training, $p \in [0.05, 0.80]$. Congestion rises non-linearly with market saturation $p^2$: when only 5% of workers are trained, displacement is negligible, whereas at 50%–80% saturation, competition for fixed local vacancies intensifies sharply:
-
-$$
-\begin{aligned}
-Y_i(D_i = 0, p) &= 35 - 8.5\,p^2 + \varepsilon_i && \text{(displacement pushes down untrained earnings)} \\
-Y_i(D_i = 1, p) &= 35 + 5.0 - 3.5\,p^2 + \varepsilon_i && \text{(direct skill boost +5k, diluted by crowding)}
-\end{aligned}
-$$
-
-Look at what happens to the **RCT difference in means** inside a market with treatment saturation $p$:
-
-$$E[Y_i \mid D_i = 1, p] - E[Y_i \mid D_i = 0, p] = (5.0 - 3.5\,p^2) - (-8.5\,p^2) = 5.0 + 5.0\,p^2$$
-
-Even with flawless randomization, the naive treated-versus-control gap **rises** monotonically from +5.0k to +8.2k as $p$ increases—making the program look *more* effective at high saturation, precisely because untreated control workers are pushed down! Meanwhile, the **net market gain per trainee** relative to a no-training world ($p = 0$), equal to $5.0 - 8.5\,p + 5.0\,p^2$, **drops** steadily from +4.6k down to +1.4k. @fig-sutva-spillover simulates this market across saturation levels.
+Repeating the course **500 times** ($N = 1{,}000$ per class) confirms that these gaps are systematic properties of each enrollment mechanism rather than single-sample luck (@fig-mc-ch2).
 
 ```{r}
-#| label: fig-sutva-spillover
-#| fig-cap: "How labor-market displacement violates SUTVA even inside a perfectly randomized experiment. Panel A tracks mean earnings of treated and control workers as the share of trained workers rises from 5% to 80%: untreated workers lose ground through job displacement. Panel B shows that at low saturation (5%) all three metrics sit near +5.0k, but as saturation grows to 80%, the naive RCT gap climbs to +8.2k while the net market gain per trainee falls to +1.4k."
-#| fig-width: 10.2
-#| fig-height: 4.5
-
-set.seed(2026)
-sat_grid <- seq(0.05, 0.80, by = 0.05)
-
-spillover_sim <- bind_rows(lapply(sat_grid, function(p) {
-  n_mkt <- 3000
-  d     <- rbinom(n_mkt, 1, p)
-  eps   <- rnorm(n_mkt, 0, 2.5)
-  y     <- ifelse(d == 1, 35 + 5.0 - 3.5 * p^2 + eps, 35 - 8.5 * p^2 + eps)
-  y_zero_world <- 35 + eps
-
-  tibble(
-    saturation      = p,
-    mean_treated    = mean(y[d == 1]),
-    mean_control    = mean(y[d == 0]),
-    naive_rct       = mean(y[d == 1]) - mean(y[d == 0]),
-    direct_truth    = 5.0,
-    net_per_treated = (mean(y) - mean(y_zero_world)) / mean(d)
-  )
-}))
-
-p_earn <- spillover_sim |>
-  select(saturation, `Treated (D = 1)` = mean_treated, `Control (D = 0)` = mean_control) |>
-  pivot_longer(-saturation, names_to = "Group", values_to = "Earnings") |>
-  ggplot(aes(x = saturation, y = Earnings, color = Group, shape = Group, linetype = Group)) +
-  geom_hline(yintercept = 35, linetype = "dotted", color = "#5C5752", linewidth = 0.7) +
-  geom_line(linewidth = 1.0) +
-  geom_point(size = 2.3) +
-  annotate("text", x = 0.07, y = 35.45, label = "No-program baseline ($35k)",
-           hjust = 0, size = 3.0, color = "#5C5752") +
-  scale_x_continuous(labels = percent_format(accuracy = 1)) +
-  scale_color_manual(values    = c("Control (D = 0)" = col_indigo, "Treated (D = 1)" = col_vermilion)) +
-  scale_shape_manual(values    = c("Control (D = 0)" = 16, "Treated (D = 1)" = 17)) +
-  scale_linetype_manual(values = c("Control (D = 0)" = "longdash", "Treated (D = 1)" = "solid")) +
-  labs(
-    title = "A. Mean earnings by local training share",
-    subtitle = "Control earnings fall as more peers are trained (displacement)",
-    x = "Share of local workforce trained (p)",
-    y = "Mean annual earnings ($1,000s)"
-  ) +
-  theme_book
-
-p_gap <- spillover_sim |>
-  select(saturation,
-         `Naive RCT gap (Treated - Control)` = naive_rct,
-         `Direct gain at p -> 0 (+5.0k)`     = direct_truth,
-         `Net market gain per trainee`       = net_per_treated) |>
-  pivot_longer(-saturation, names_to = "Metric", values_to = "Effect") |>
-  mutate(Metric = factor(Metric, levels = c(
-    "Naive RCT gap (Treated - Control)",
-    "Direct gain at p -> 0 (+5.0k)",
-    "Net market gain per trainee"
-  ))) |>
-  ggplot(aes(x = saturation, y = Effect, color = Metric, linetype = Metric)) +
-  geom_hline(yintercept = 0, color = "#5C5752", linewidth = 0.5) +
-  geom_line(linewidth = 1.1) +
-  geom_point(size = 2.0) +
-  scale_x_continuous(labels = percent_format(accuracy = 1)) +
-  scale_color_manual(values = c(
-    "Naive RCT gap (Treated - Control)" = col_vermilion,
-    "Direct gain at p -> 0 (+5.0k)"     = col_indigo,
-    "Net market gain per trainee"       = col_jade
-  )) +
-  scale_linetype_manual(values = c(
-    "Naive RCT gap (Treated - Control)" = "solid",
-    "Direct gain at p -> 0 (+5.0k)"     = "dashed",
-    "Net market gain per trainee"       = "longdash"
-  )) +
-  labs(
-    title = "B. Apparent RCT effect vs. net market gain",
-    subtitle = "Displacement inflates the RCT gap even as net social gain drops",
-    x = "Share of local workforce trained (p)",
-    y = "Earnings effect ($1,000s)"
-  ) +
-  theme_book +
-  guides(color = guide_legend(nrow = 2), linetype = guide_legend(nrow = 2))
-
-p_earn + p_gap
-```
-
-::: {.callout-important}
-## Key Intuition: Why SUTVA Matters for Policy Scaling
-When interference is present, randomizing *individuals* within the same school, village, or local labor market contaminates the control group. Economists address spillovers by **cluster randomization**—randomizing entire cities or labor markets to different saturation levels—so researchers can measure both direct treatment effects and spillovers on untreated peers.
-:::
-
-## Identification vs. Estimation, and Internal vs. External Validity
-
-To keep causal reasoning clear across the rest of this book, separate two pairs of concepts that applied studies frequently blur:
-
-| Distinction | First concept | Second concept | Practical takeaway |
-|:---|:---|:---|:---|
-| **Identification vs. Estimation** | **Identification:** Could we recover the true estimand if we had *infinite* data? (Depends on assumptions, not sample size.) | **Estimation:** How accurately and precisely do we compute the estimand in a *finite* sample? (Depends on sample size, estimator, and standard errors.) | More data shrinks sampling noise, never identification bias. |
-| **Internal vs. External Validity** | **Internal validity:** Did our study recover the true causal effect *for the studied sample* (e.g., an unbiased ATT)? | **External validity:** Does that causal effect generalize to *other populations, settings, or policy scales*? | An unbiased ATT under Roy sorting or a small-scale RCT may still mislead when scaled universally. |
-
-: Fundamental methodological distinctions in applied causal inference. {#tbl-validity}
-
-@fig-mc-estimands brings the entire chapter together by running 500 repeated studies ($N = 1{,}000$ each) under three regimes: a clean RCT (valid for ATE), pure Roy sorting on gains with zero baseline bias (converges cleanly to ATT, not ATE), and a randomized experiment at 65% labor-market saturation with displacement spillover (biased upward by $+5.0 \times 0.65^2 \approx +2.11$k above the direct effect).
-
-```{r}
-#| label: sim-mc-estimands
+#| label: sim-mc-ch2
 
 set.seed(2026)
 n_reps <- 500
 
 mc_ch2 <- bind_rows(lapply(seq_len(n_reps), function(r) {
   n_sim <- 1000
-  # Pure sorting on gains: baseline y0 is completely independent of tau
-  y0  <- 35 + rnorm(n_sim, 0, 4)
-  tau <- rnorm(n_sim, mean = 5.0, sd = 2.5)
+  z   <- rnorm(n_sim)
+  eta <- rnorm(n_sim, 0, 2.5)
+  tau <- 8.0 - 3.5 * z + eta
+  y0  <- 74 + 10 * z + rnorm(n_sim, 0, 5)
   y1  <- y0 + tau
 
-  # 1. Clean RCT (SUTVA holds)
-  d1   <- rbinom(n_sim, 1, 0.5)
-  y_1  <- ifelse(d1 == 1, y1, y0)
-  est1 <- mean(y_1[d1 == 1]) - mean(y_1[d1 == 0])
+  d1 <- rbinom(n_sim, 1, 0.50)
+  d2 <- rbinom(n_sim, 1, plogis(-1.5 * z))
+  d3 <- rbinom(n_sim, 1, plogis(0.75 * eta))
 
-  # 2. Pure Roy sorting on gains (zero baseline bias)
-  d2   <- rbinom(n_sim, 1, plogis(0.6 * (tau - 5.0)))
-  y_2  <- ifelse(d2 == 1, y1, y0)
-  est2 <- mean(y_2[d2 == 1]) - mean(y_2[d2 == 0])
-
-  # 3. RCT with 65% labor-market displacement spillover (SUTVA violated)
-  p_sat <- 0.65
-  d3    <- rbinom(n_sim, 1, p_sat)
-  y_3   <- ifelse(d3 == 1, y0 + tau - 3.5 * p_sat^2, y0 - 8.5 * p_sat^2)
-  est3  <- mean(y_3[d3 == 1]) - mean(y_3[d3 == 0])
+  est1 <- mean(ifelse(d1 == 1, y1, y0)[d1 == 1]) - mean(ifelse(d1 == 1, y1, y0)[d1 == 0])
+  est2 <- mean(ifelse(d2 == 1, y1, y0)[d2 == 1]) - mean(ifelse(d2 == 1, y1, y0)[d2 == 0])
+  est3 <- mean(ifelse(d3 == 1, y1, y0)[d3 == 1]) - mean(ifelse(d3 == 1, y1, y0)[d3 == 0])
 
   tibble(
     Scenario = c(
-      "Clean RCT (targets ATE)",
-      "Pure Roy sorting (converges to ATT)",
-      "RCT with 65% spillover (SUTVA violated)"
+      "1. Random assignment (targets ATE)",
+      "2. Struggling students enroll (baseline + HTE bias)",
+      "3. Sorting on learning-style fit (converges to ATT)"
     ),
     Estimate = c(est1, est2, est3)
   )
@@ -471,71 +437,96 @@ mc_ch2 <- bind_rows(lapply(seq_len(n_reps), function(r) {
 mc_ch2_tbl <- mc_ch2 |>
   group_by(Scenario) |>
   summarise(
-    `Mean Estimate` = round(mean(Estimate), 2),
-    `SD`            = round(sd(Estimate), 2),
-    `Gap vs. True ATE (+5.0)` = round(mean(Estimate) - 5.0, 2),
+    `Mean Estimate`          = round(mean(Estimate), 2),
+    `SD`                     = round(sd(Estimate), 2),
+    `Gap vs. True ATE (+8.0)` = round(mean(Estimate) - 8.0, 2),
     .groups = "drop"
   )
 
 kable(mc_ch2_tbl, align = c("l", "r", "r", "r"),
-      caption = "500-study Monte Carlo comparison across identification regimes (True population ATE = +5.00k).")
+      caption = "500-study Monte Carlo comparison across enrollment mechanisms (True class ATE = +8.00 points).")
 ```
 
 ```{r}
-#| label: fig-mc-estimands
-#| fig-cap: "Sampling distributions of the simple difference-in-means estimator across 500 simulated studies (N = 1,000 per study). A clean RCT centers on the true population ATE (+5.0k). Pure sorting on gains with zero baseline bias centers on ATT rather than ATE. A randomized experiment with 65% labor-market displacement overshoots the direct effect (+5.0k) by +2.1k because control workers lose earnings."
+#| label: fig-mc-ch2
+#| fig-cap: "Sampling distributions of the simple difference-in-means estimator across 500 simulated courses (N = 1,000 per class). Random assignment centers cleanly on the true class ATE (+8.0). Pure sorting on learning-style fit has zero baseline bias yet centers on ATT (+9.7) rather than ATE. When struggling students self-select, large negative baseline bias drags the naive estimate below zero."
 #| fig-width: 9.2
 #| fig-height: 4.5
 
 mc_ch2 <- mc_ch2 |>
   mutate(Scenario = factor(Scenario, levels = c(
-    "Clean RCT (targets ATE)",
-    "Pure Roy sorting (converges to ATT)",
-    "RCT with 65% spillover (SUTVA violated)"
+    "1. Random assignment (targets ATE)",
+    "3. Sorting on learning-style fit (converges to ATT)",
+    "2. Struggling students enroll (baseline + HTE bias)"
   )))
 
 ggplot(mc_ch2, aes(x = Estimate, fill = Scenario, color = Scenario, linetype = Scenario)) +
   geom_density(alpha = 0.30, linewidth = 0.9) +
-  geom_vline(xintercept = 5.0, linetype = "dashed", color = col_indigo, linewidth = 0.95) +
-  annotate("label", x = 5.0, y = 1.65, label = "True ATE = +5.0k",
+  geom_vline(xintercept = 0, linetype = "dotted", color = "#5C5752", linewidth = 0.7) +
+  geom_vline(xintercept = 8.0, linetype = "dashed", color = col_indigo, linewidth = 0.95) +
+  annotate("label", x = 8.0, y = 0.73, label = "True ATE = +8.0 pts",
            color = col_indigo, fill = "white", fontface = "bold", size = 3.2, label.size = 0.35) +
   scale_fill_manual(values = c(
-    "Clean RCT (targets ATE)"                 = col_jade,
-    "Pure Roy sorting (converges to ATT)"     = col_gold,
-    "RCT with 65% spillover (SUTVA violated)" = col_vermilion
+    "1. Random assignment (targets ATE)"                  = col_jade,
+    "3. Sorting on learning-style fit (converges to ATT)" = col_gold,
+    "2. Struggling students enroll (baseline + HTE bias)" = col_vermilion
   )) +
   scale_color_manual(values = c(
-    "Clean RCT (targets ATE)"                 = col_jade,
-    "Pure Roy sorting (converges to ATT)"     = col_gold,
-    "RCT with 65% spillover (SUTVA violated)" = col_vermilion
+    "1. Random assignment (targets ATE)"                  = col_jade,
+    "3. Sorting on learning-style fit (converges to ATT)" = col_gold,
+    "2. Struggling students enroll (baseline + HTE bias)" = col_vermilion
   )) +
   scale_linetype_manual(values = c(
-    "Clean RCT (targets ATE)"                 = "solid",
-    "Pure Roy sorting (converges to ATT)"     = "longdash",
-    "RCT with 65% spillover (SUTVA violated)" = "dotted"
+    "1. Random assignment (targets ATE)"                  = "solid",
+    "3. Sorting on learning-style fit (converges to ATT)" = "longdash",
+    "2. Struggling students enroll (baseline + HTE bias)" = "dotted"
   )) +
-  coord_cartesian(ylim = c(0, 1.82)) +
+  coord_cartesian(ylim = c(0, 0.82)) +
   labs(
-    title = "Three Ways Estimates Diverge Even Without Baseline Selection Bias",
-    subtitle = "500 simulated studies (N = 1,000 each); dashed line marks True ATE (+5.0k)",
-    x = "Simple difference-in-means estimate ($1,000s / year)",
+    title = "How Enrollment Mechanisms Shift the Naive Estimator (500 Simulations)",
+    subtitle = "Vertical dashed line marks the true class-wide ATE (+8.0 points)",
+    x = "Simple difference-in-means estimate (exam points)",
     y = "Density"
   ) +
   theme_book +
   guides(fill = guide_legend(nrow = 2), color = guide_legend(nrow = 2), linetype = guide_legend(nrow = 2))
 ```
 
+## Two Quiet Assumptions Behind $Y_i(1)$ and $Y_i(0)$: SUTVA
+
+Before moving on, notice one subtle thing we took for granted just by writing student $i$'s potential outcomes as $Y_i(1)$ and $Y_i(0)$. Donald Rubin (1980) grouped two necessary conditions under the **Stable Unit Treatment Value Assumption (SUTVA)**:
+
+| Component of SUTVA | What it requires | How it can fail in our tutoring class | Direction of distortion |
+|:---|:---|:---|:---|
+| **1. No hidden variations (Consistency)** | $D_i = 1$ means one well-defined treatment (not a mix of very different versions). | Half the tutored students get weekly 1-on-1 faculty coaching; the other half only get a two-page PDF summary. | $Y_i(1)$ is ambiguous—the estimate averages two completely different interventions. |
+| **2. No interference between units** | Student $i$'s score depends only on $D_i$, not on classmates' treatment status ($Y_i(D_1, \dots, D_N) = Y_i(D_i)$). | *Positive spillover:* A tutored student shares tutoring notes with an untutored roommate. *Negative spillover:* Exams are graded on a strict curve so higher tutored scores push untutored grades down. | Positive spillover makes an RCT **understate** the benefit; negative spillover makes an RCT **overstate** it. |
+
+: The two components of SUTVA illustrated in the statistics tutoring classroom. {#tbl-sutva}
+
+In most introductory settings, you do not need complex equilibrium models to check SUTVA—you simply pause and ask: *(1) Is treatment defined cleanly enough that $D_i = 1$ means the same thing across units?* and *(2) Could treating one person spill over onto someone else in the control group?* When spillovers are likely (such as classrooms, vaccines, or local job markets), researchers randomize **entire clusters** (separate schools or cities) rather than individuals, a design we cover in Chapter 4.
+
+## Identification vs. Estimation, and Internal vs. External Validity
+
+To keep causal language sharp across the rest of the book, separate two pairs of concepts that applied studies frequently blur (@tbl-validity):
+
+| Distinction | First concept | Second concept | Practical takeaway |
+|:---|:---|:---|:---|
+| **Identification vs. Estimation** | **Identification:** Could we recover the true estimand if we had *infinite* data? (Depends on assumptions, not sample size.) | **Estimation:** How accurately and precisely do we compute the estimand in a *finite* sample? (Depends on sample size, estimator, and standard errors.) | More data shrinks sampling noise, never identification bias. |
+| **Internal vs. External Validity** | **Internal validity:** Did our study recover the true causal effect *for the studied sample* (e.g., an unbiased ATT)? | **External validity:** Does that causal effect generalize to *other students, campuses, or universal mandates*? | An unbiased ATT for voluntary enrollees can still mislead if extrapolated to mandatory tutoring. |
+
+: Fundamental methodological distinctions in applied causal inference. {#tbl-validity}
+
 ## Chapter Summary
 
-- When treatment effects vary across units, researchers must explicitly name their target estimand: **ATE** (whole population), **ATT** (participants), **ATU** (non-participants), or **CATE($x$)** (a specific subgroup).
-- The full decomposition of a naive mean difference is **True ATE + Baseline Selection Bias + $(1 - \pi)(\text{ATT} - \text{ATU})$**. Even when baseline selection bias is zero, sorting on expected gains (the Roy model) separates ATT from ATE.
-- Writing potential outcomes as $Y_i(D_i)$ relies on **SUTVA**: no hidden treatment variations (consistency) and no interference across units. Market displacement or peer spillovers can bias even a perfectly randomized individual-level experiment.
-- Identification asks whether our assumptions link observed data to the target estimand in principle; estimation addresses finite-sample precision. In Chapter 3, we introduce **Directed Acyclic Graphs (DAGs)** to map causal assumptions visually and decide which variables to control for—and which variables must never be controlled for.
+- When treatment effects vary across individuals, we must state clearly which summary we want: **ATE** (everyone), **ATT** (treated units), **ATU** (untreated units), or **CATE($x$)** (a defined subgroup). Always remember $\text{ATE} = \pi \cdot \text{ATT} + (1 - \pi) \cdot \text{ATU}$.
+- The complete decomposition of a naive difference in means is **True ATE + Baseline Selection Bias + $(1 - \pi)(\text{ATT} - \text{ATU})$**. Even when baseline selection bias is zero, sorting on expected gains separates ATT from ATE.
+- Writing potential outcomes as $Y_i(D_i)$ implicitly assumes **SUTVA**: a consistent, well-defined treatment and no spillovers across units.
+- **Identification** asks whether our assumptions link data to the target estimand in principle; **estimation** addresses finite-sample precision. In Chapter 3, we introduce **Directed Acyclic Graphs (DAGs)** to visualize causal assumptions and distinguish good controls from bad controls.
 
 ::: {.callout-tip}
 ## Practice Exercises (Try It Yourself in R)
-1. **Verify the weighted-average identity:** Using the `workers` dataset and `d_roy`, compute `pi <- mean(workers$d_roy)`, `att`, and `atu`, and confirm that `pi * att + (1 - pi) * atu` equals `mean(workers$tau)` to machine precision.
-2. **Reverse Roy sorting:** In `sim-heterogeneous-workers`, change `plogis(0.55 * (tau - 5))` to `plogis(-0.55 * (tau - 5))` so that workers with *smaller* gains enroll more often. What happens to the sign of HTE bias `(1 - pi) * (att - atu)`?
-3. **Positive spillovers (vaccines or peer learning):** In `fig-sutva-spillover`, flip the control spillover sign from `-8.5 * p^2` to `+4.0 * p^2` so that treating neighbors *helps* untreated units. Does a naive individual-level RCT now overestimate or underestimate the true direct benefit?
-4. **Subgroup CATE check:** Split `workers` into early-career (`exp < 10`) and senior (`exp >= 10`) workers and compute the exact CATE in each group. Under `d_rct`, verify that separate treated-minus-control differences inside each subgroup recover both CATEs.
+1. **Verify the weighted-average identity:** Using `students2` and `d_struggle`, calculate `pi <- mean(students2$d_struggle)`, `att`, and `atu`, and confirm that `pi * att + (1 - pi) * atu` equals `mean(students2$tau)`.
+2. **Flip sorting on gains:** In `sim-heterogeneous-students`, change `plogis(0.75 * fit_eta)` to `plogis(-0.75 * fit_eta)` so that students who benefit *less* from tutoring enroll more often. How does the sign of HTE bias `(1 - pi) * (att - atu)` change?
+3. **Compute subgroup CATEs:** Split `students2` into `prior_prep < 0` (below-average preparation) and `prior_prep >= 0` (above-average preparation), compute the exact true CATE in each half, and verify that under `d_rct`, separate treated-minus-control comparisons recover both subgroup CATEs.
+4. **Spillover thought experiment:** Suppose half the untutored students in `d_rct` borrow notes from tutored friends and gain +3 extra exam points (`y0_spill = y0 + 3`). Without running a complex model, predict whether the naive RCT difference will be higher or lower than +8 points, then verify in 3 lines of R code.
 :::

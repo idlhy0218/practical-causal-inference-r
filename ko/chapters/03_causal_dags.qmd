@@ -621,7 +621,7 @@ p_mc_dag <- ggplot(mc_plot_df, aes(x = Est, fill = Spec, color = Spec, linetype 
 p_forest + p_mc_dag + plot_layout(widths = c(1.05, 1.0))
 ```
 
-@fig-kitchen-sink 에서 모형 2, 3, 6의 차이를 자세히 비교해 보십시오.
+@fig-kitchen-sink 에서 모형 2, 3, 6의 차이를 자세히 비교해 보면 다음과 같습니다.
 
 - **모형 2 (`+ X`):** 교란 백도어 경로를 닫아 평균 **+`r sprintf("%.2f", mc_spec_tbl$평균_추정치[2])`k**(사실상 무편향, SD = `r sprintf("%.2f", mc_spec_tbl$표준편차[2])`)를 얻습니다.
 - **모형 3 (`+ X + P`):** 사전 결과 예측변수 $P$를 추가하면 무편향(**+`r sprintf("%.2f", mc_spec_tbl$평균_추정치[3])`k**)을 유지하면서 몬테카를로 표준편차가 `r sprintf("%.2f", mc_spec_tbl$표준편차[2])`에서 **`r sprintf("%.2f", mc_spec_tbl$표준편차[3])`**로 눈에 띄게 줄어듭니다.

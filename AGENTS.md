@@ -154,6 +154,7 @@ Use identical mathematical symbols across all 15 chapters:
 
 ### Prose Style Rules
 - Write crisp, clear scholarly prose free of AI filler (`delve`, `tapestry`, `landscape`, `pivotal`, `underscores`, theatrical pivots, or aphoristic "mic-drop" closings).
+- **Korean prose tone (`ko/`):** Use natural, friendly polite Korean (`~합니다`, `~해 봅시다`, `~보세요`, `~확인할 수 있습니다`). **Never use stiff `-시오` / `-십시오` imperative endings** (e.g., avoid `보십시오`, `눈여겨보십시오`, `비교해 보십시오`, `확인하십시오`).
 - Distinguish **percent (`%`)** from **percentage points (`pp` / `%p`)**, and never describe a confounded correlation using causal verbs unless identification holds.
 - Write each Markdown paragraph on one continuous line without mid-sentence hard line breaks.
 
@@ -166,8 +167,8 @@ Use identical mathematical symbols across all 15 chapters:
    - Applied hook: Optional university statistics tutoring and exam scores.
    - Core topics: Description vs. prediction vs. causation; counterfactuals & potential outcomes; switching equation; Fundamental Problem of Causal Inference; naive comparison = ATT + selection bias; hand numeric walkthrough; positive vs. negative selection; randomization Monte Carlo.
 2. **`02_potential_outcomes.qmd`** — *The Potential Outcomes Framework* (*잠재적 결과 프레임워크*) **[Complete]**
-   - Applied hook: Voluntary job-training program and annual earnings (labor economics / Roy model).
-   - Core topics: Heterogeneous treatment effects ($\tau_i$); ATE, ATT, ATU, and CATE; complete three-term naive decomposition (ATE + baseline selection bias + heterogeneous treatment effect bias); sorting on baseline vs. sorting on gains; Consistency and SUTVA (no hidden variations + no interference); labor-market spillover/displacement simulation; internal vs. external validity.
+   - Applied hook: Direct continuation of Chapter 1's university tutoring program—relaxing constant +8 effects so struggling students gain more than already-strong students.
+   - Core topics: Heterogeneous treatment effects ($\tau_i$); visual 4-panel diagram of ATE, ATT, ATU, and CATE; complete three-term naive decomposition (ATE + baseline selection bias + heterogeneous treatment effect bias); 6-student hand calculation; sorting on prior struggle vs. sorting on learning-style gains; intuitive introduction to Consistency and SUTVA (tutoring consistency, note-sharing, and curved grading—deferring complex spillover simulations to Chapters 4 and 14); internal vs. external validity.
 3. **`03_causal_dags.qmd`** — *Causal Diagrams (DAGs) and Bad Controls* (*인과그래프(DAG)와 나쁜 통제*) **[Complete]**
    - Applied hook: Estimating the return to a college degree on adult earnings.
    - Core topics: Nodes, edges, causal vs. backdoor paths; the three elemental structures (Fork/confounder, Chain/mediator, Collider/sample selection); visual simulations of all three; the Backdoor Criterion and path-tracing checklist; good controls, neutral precision controls, and bad controls (post-treatment bias, collider bias, kitchen-sink regression trap); unobserved confounding as bridge to Parts II–III.
