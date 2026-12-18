@@ -25,8 +25,8 @@ practical-causal-inference-r/
 ├── _quarto.yml                     # English Quarto Book config -> _book/
 ├── index.qmd                       # English Preface & Full Book Roadmap
 ├── chapters/
-│   ├── 01_correlation_vs_causation.qmd
-│   ├── 02_potential_outcomes.qmd
+│   ├── 01_causal_questions_and_selection_bias.qmd
+│   ├── 02_potential_outcomes_and_estimands.qmd
 │   ├── 03_causal_dags.qmd
 │   └── ... (04 through 15)
 ├── assets/
@@ -62,11 +62,12 @@ Every substantive chapter should follow this consistent rhythm so readers build 
 
 1. **Opening Hook (Applied Economics / Social-Science Puzzle):** Open with a vivid, realistic policy or empirical paradox (e.g., tutoring scores, job-training wages, minimum-wage employment, Medicaid expansion, college earnings premium, scholarship cutoffs). Avoid opening with abstract definitions.
 2. **Conceptual Picture Before Formulas:** Introduce the core distinction or causal structure visually (a small counterfactual table, DAG diagram, or conceptual panel) so the reader grasps the problem before meeting notation.
-3. **Essential Math + Plain-Language Translation + Hand Calculation:**
+3. **Essential Math + Chunk-by-Chunk Meaning + Hand Calculation:**
    - Write clean, minimal equations (no unnecessary measure theory or dense matrix proofs).
-   - Immediately follow every key equation with:
-     - a **symbol-by-symbol breakdown** (`Where:` / `여기서:`),
-     - an **Intuition callout** (`.callout-important` or `.callout-note`) explaining what the math means in plain everyday language, and
+   - Immediately follow **every** displayed equation—including DGP equations—with:
+     - a **chunk-by-chunk substantive explanation** grounded in the chapter's running example, translating what each term or component *means* in applied terms (including clarifying statistical notation such as `E[·]`, `|`, `\perp`, `\mathbb{1}(\cdot)`, and `\text{logit}^{-1}` when first introduced),
+     - **no patronizing elementary arithmetic** (never explain grade-school math like "negative times negative is positive," "multiplying by zero gives zero," or "adding zero changes nothing"; focus exclusively on substantive economic/statistical meaning),
+     - an **Intuition callout** (`.callout-important` or `.callout-note`) summarizing the core mechanism, and
      - a **small numeric walkthrough** (plugging 4–6 concrete numbers into the formula by hand before opening R).
 4. **Controlled Simulation in R (Known Ground Truth):**
    - Explicitly write down the Data Generating Process (DGP) equations first.
@@ -154,7 +155,7 @@ Use identical mathematical symbols across all 15 chapters:
 
 ### Prose Style Rules
 - Write crisp, clear scholarly prose free of AI filler (`delve`, `tapestry`, `landscape`, `pivotal`, `underscores`, theatrical pivots, or aphoristic "mic-drop" closings).
-- **Korean prose tone (`ko/`):** Use natural, friendly polite Korean (`~합니다`, `~해 봅시다`, `~보세요`, `~확인할 수 있습니다`). **Never use stiff `-시오` / `-십시오` imperative endings** (e.g., avoid `보십시오`, `눈여겨보십시오`, `비교해 보십시오`, `확인하십시오`).
+- **Korean prose tone (`ko/`):** Write idiomatic, natural Korean academic prose (`~합니다`, `~해 봅시다`, `~보세요`, `~확인할 수 있습니다`). **Never use stiff `-시오` / `-십시오` imperative endings** (e.g., avoid `보십시오`, `눈여겨보십시오`, `비교해 보십시오`, `확인하십시오`), and avoid literal English-to-Korean translationese (such as `"~교실 말로"`, `"커튼 뒤"`, `"~이야기로"`, or English-style em-dash splices `— ... —`).
 - Distinguish **percent (`%`)** from **percentage points (`pp` / `%p`)**, and never describe a confounded correlation using causal verbs unless identification holds.
 - Write each Markdown paragraph on one continuous line without mid-sentence hard line breaks.
 
@@ -163,10 +164,10 @@ Use identical mathematical symbols across all 15 chapters:
 ## 6. Full 4-Part, 15-Chapter Master Syllabus
 
 ### Part I. Foundations of Causal Inference (*제1부. 인과추론의 기초와 언어*)
-1. **`01_correlation_vs_causation.qmd`** — *Correlation Is Not Causation* (*상관관계는 인과관계가 아니다*) **[Complete]**
+1. **`01_causal_questions_and_selection_bias.qmd`** — *Causal Questions and Selection Bias* (*인과적 질문과 선택편향*) **[Complete]**
    - Applied hook: Optional university statistics tutoring and exam scores.
    - Core topics: Description vs. prediction vs. causation; counterfactuals & potential outcomes; switching equation; Fundamental Problem of Causal Inference; naive comparison = ATT + selection bias; hand numeric walkthrough; positive vs. negative selection; randomization Monte Carlo.
-2. **`02_potential_outcomes.qmd`** — *The Potential Outcomes Framework* (*잠재적 결과 프레임워크*) **[Complete]**
+2. **`02_potential_outcomes_and_estimands.qmd`** — *Potential Outcomes and Causal Estimands* (*잠재적 결과와 인과 모수*) **[Complete]**
    - Applied hook: Direct continuation of Chapter 1's university tutoring program—relaxing constant +8 effects so struggling students gain more than already-strong students.
    - Core topics: Heterogeneous treatment effects ($\tau_i$); visual 4-panel diagram of ATE, ATT, ATU, and CATE; complete three-term naive decomposition (ATE + baseline selection bias + heterogeneous treatment effect bias); 6-student hand calculation; sorting on prior struggle vs. sorting on learning-style gains; intuitive introduction to Consistency and SUTVA (tutoring consistency, note-sharing, and curved grading—deferring complex spillover simulations to Chapters 4 and 14); internal vs. external validity.
 3. **`03_causal_dags.qmd`** — *Causal Diagrams (DAGs) and Bad Controls* (*인과그래프(DAG)와 나쁜 통제*) **[Complete]**

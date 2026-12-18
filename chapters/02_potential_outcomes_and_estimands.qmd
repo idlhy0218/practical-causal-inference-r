@@ -1,4 +1,4 @@
-# The Potential Outcomes Framework
+# Potential Outcomes and Causal Estimands
 
 In Chapter 1, we made a convenient simplification: we assumed that the university tutoring program added the exact same +8 points to every student's final exam score. Real education and social policies rarely work that uniformly. Weekly one-on-one tutoring may raise a struggling student's score by +12 points, while giving an already-prepared student only +2 extra points.
 
@@ -42,6 +42,8 @@ theme_book <- theme_minimal(base_size = 11) +
 Recall our statistics course from Chapter 1: $D_i = 1$ if student $i$ attends tutoring ($D_i = 0$ otherwise), and $Y_i$ is student $i$'s final exam score. Every student has an individual causal effect:
 
 $$\tau_i = Y_i(1) - Y_i(0)$$
+
+Notice the little subscript $i$ attached to $\tau_i$. In Chapter 1, $\tau_i$ was the same constant (+8) for everyone, so the subscript hardly mattered. Now the subscript $i$ does real work: for a struggling student who jumps from 60 to 72 with tutoring, $\tau_i = 72 - 60 = +12$ points; for an already-prepared student who moves from 86 to 88, $\tau_i = 88 - 86 = +2$ points.
 
 When $\tau_i$ varies from student to student—called **heterogeneous treatment effects**—there is no single universal gain. Instead, researchers define a specific target summary, called an **estimand**, that matches their policy question (@tbl-estimands).
 
@@ -153,16 +155,16 @@ p_cate <- make_estimand_panel(
 (p_ate + p_att) / (p_atu + p_cate)
 ```
 
-Notice how cleanly the four numbers connect. Because half of the 12 students attended tutoring ($\pi = 6/12 = 0.5$) and half did not ($1 - \pi = 0.5$), the overall **ATE** is always the weighted average of **ATT** and **ATU**:
+Notice how cleanly the four numbers connect. Because every student in the class belongs either to the tutored group (share $\pi$) or to the untutored group (share $1 - \pi$), the overall **ATE** is always a **weighted average** of **ATT** and **ATU**:
 
 $$\text{ATE} = \pi \cdot \text{ATT} + (1 - \pi) \cdot \text{ATU}$$
 
-Where:
+Each chunk in this weighted-average formula captures one group's contribution to the class-wide average:
 
-- $\pi = P(D_i = 1)$ is the share of students who attend tutoring.
-- $1 - \pi = P(D_i = 0)$ is the share of students who do not attend tutoring.
+- **$\pi \cdot \text{ATT}$ (the enrollees' share):** The fraction of students who attended tutoring ($\pi = P(D_i = 1)$) weighted by their average gain (ATT).
+- **$(1 - \pi) \cdot \text{ATU}$ (the non-enrollees' share):** The remaining untutored fraction ($1 - \pi = P(D_i = 0)$) weighted by what they *would* gain if tutored (ATU).
 
-Check on our 12-student class: $0.5 \times 11.0 + 0.5 \times 5.0 = 5.5 + 2.5 = \mathbf{+8.0} = \text{ATE}$.
+In our 12-student class, half attended ($\pi = 0.50$, averaging +11.0 points) and half did not ($1 - \pi = 0.50$, averaging +5.0 points), placing the class-wide ATE halfway between them at $0.50(11.0) + 0.50(5.0) = \mathbf{+8.0}$ points. If 80% of the class attended instead ($\pi = 0.80$), enrollees carry more weight and the class-wide ATE moves closer to ATT (+9.8 points).
 
 ::: {.callout-note}
 ## Key Intuition: Why Naming Your Estimand Matters
@@ -173,11 +175,16 @@ In @fig-estimands-diagram, both **ATT (+11.0 points)** and **ATU (+5.0 points)**
 
 In Chapter 1, we decomposed the naive difference in means into $\text{ATT} + \text{Selection bias}$. Once tutoring gains vary across students ($\text{ATT} \neq \text{ATU}$), the naive comparison differs from the class-wide **ATE** for *two* separate reasons rather than one.
 
-Start from $\text{ATE} = \pi \cdot \text{ATT} + (1 - \pi) \cdot \text{ATU}$ and rewrite $\text{ATT}$ as:
+Start from $\text{ATE} = \pi \cdot \text{ATT} + (1 - \pi) \cdot \text{ATU}$ and solve for $\text{ATT}$:
 
 $$\text{ATT} = \text{ATE} + (1 - \pi)(\text{ATT} - \text{ATU})$$
 
-Substitute this expression into Chapter 1's equation $\hat{\Delta}_{\text{naive}} = \text{ATT} + \text{Selection bias}$:
+Look closely at the adjustment chunk $(1 - \pi)(\text{ATT} - \text{ATU})$, which measures how far participants' average gain (ATT) pulls away from the whole-class average (ATE):
+
+- **$\text{ATT} - \text{ATU}$ (the effect gap between groups):** Measures how much more tutoring helps enrollees than non-enrollees. When tutoring helps everyone equally, this gap disappears and ATT equals ATE.
+- **$(1 - \pi)$ (the share left out of tutoring):** Measures the weight of the untutored portion of the class. When nearly everyone enrolls ($\pi$ close to 1), enrollees *are* virtually the entire class, so ATT and ATE barely differ even when individual gains vary widely.
+
+Now substitute this expression for $\text{ATT}$ into Chapter 1's equation $\hat{\Delta}_{\text{naive}} = \text{ATT} + \text{Selection bias}$:
 
 $$
 \begin{aligned}
@@ -193,6 +200,8 @@ Where:
 - **True ATE** is the average tutoring gain across the whole class.
 - **Baseline selection bias** is the gap in what tutored and untutored students *would have scored without tutoring* ($Y_i(0)$).
 - **Heterogeneous treatment effect (HTE) bias**, $(1 - \pi)(\text{ATT} - \text{ATU})$, appears whenever students who benefit more from tutoring are also more likely to enroll ($\text{ATT} > \text{ATU}$)—a pattern economists call **sorting on gains** (or the Roy model).
+
+In plain English, the three-term equation tells us that a raw comparison of tutored and untutored students can miss the class-wide **ATE** for two independent reasons: either the two groups started at **different baseline scores** (`Baseline selection bias`), or the students who stood to gain the most were the ones who **chose to sign up** (`HTE bias`).
 
 ::: {.callout-important}
 ## Key Intuition: Even Zero Baseline Selection Bias Does Not Guarantee ATE
@@ -239,13 +248,17 @@ Y_i(1) &= Y_i(0) + \tau_i && \text{(score with tutoring)}
 \end{aligned}
 $$
 
-Because $E[Z_i] = 0$ and $E[\eta_i] = 0$, the overall class **ATE is still +8.0 points**, just like in Chapter 1. Now, however, a struggling student one standard deviation below the mean ($Z_i = -1$) gains about **+11.5 points**, whereas a strong student one standard deviation above the mean ($Z_i = +1$) gains about **+4.5 points**.
+Each chunk in the new third line, $\tau_i = 8.0 - 3.5\,Z_i + \eta_i$, captures a distinct source of variation in how much tutoring helps a student:
+
+- **$8.0$ (baseline average gain):** The expected score lift for a student with average prior preparation ($Z_i = 0$).
+- **$-3.5\,Z_i$ (diminishing return by prior preparation):** The negative slope reflects catch-up dynamics—tutoring delivers a larger boost to struggling students (for example, +11.5 points on average at $Z_i = -1$) and a smaller boost to already-prepared students (+4.5 points at $Z_i = +1$).
+- **$+\eta_i$ (individual learning-style fit):** Captures differences among students with the *same* preparation—for example, whether a student thrives in interactive 1-on-1 discussion ($\eta_i > 0$) or learns better studying independently ($\eta_i < 0$). Because both $Z_i$ and $\eta_i$ have mean zero across the class, the class-wide **ATE remains +8.0 points**, matching Chapter 1.
 
 We compare three enrollment patterns on the exact same 2,000 students:
 
-1. **Random assignment (RCT):** $P(D_i = 1) = 0.50$.
+1. **Random assignment (RCT):** $P(D_i = 1) = 0.50$ (a fair coin flip for every student).
 2. **Struggling students enroll (negative $Z_i$):** Students with lower prior preparation enroll at much higher rates, $P(D_i = 1 \mid Z_i) = \text{logit}^{-1}(-1.5\,Z_i)$.
-3. **Sorting purely on learning-style fit ($\eta_i$):** Students who privately know tutoring clicks with their learning style ($\eta_i > 0$) enroll more often, $P(D_i = 1 \mid \eta_i) = \text{logit}^{-1}(0.75\,\eta_i)$—completely independent of baseline score $Y_i(0)$!
+3. **Sorting purely on learning-style fit ($\eta_i$):** Students who privately know tutoring clicks with their learning style ($\eta_i > 0$) enroll more often, $P(D_i = 1 \mid \eta_i) = \text{logit}^{-1}(0.75\,\eta_i)$—completely independent of baseline score $Y_i(0)$.
 
 ```{r}
 #| label: sim-heterogeneous-students
@@ -361,7 +374,7 @@ Now compare all three enrollment regimes side by side (@fig-three-term-decomp):
 
 - **Regime 1 (Random assignment):** Both baseline bias and HTE bias are close to zero, so the naive difference recovers **ATE (+8.0)**.
 - **Regime 2 (Struggling students enroll):** Because struggling students start further behind *and* benefit more from tutoring, we get a large negative baseline selection bias (`r sprintf("%+.2f", regime_tbl[["Baseline Bias"]][2])`) alongside a positive HTE bias (`r sprintf("%+.2f", regime_tbl[["HTE Bias"]][2])`).
-- **Regime 3 (Sorting on learning-style fit):** Baseline selection bias is nearly zero (`r sprintf("%+.2f", regime_tbl[["Baseline Bias"]][3])`), yet positive HTE bias (`r sprintf("%+.2f", regime_tbl[["HTE Bias"]][3])`) pushes the naive comparison up to **ATT (`r sprintf("%+.2f", regime_tbl[["True ATT"]][3])`)** instead of ATE!
+- **Regime 3 (Sorting on learning-style fit):** Baseline selection bias is nearly zero (`r sprintf("%+.2f", regime_tbl[["Baseline Bias"]][3])`), yet positive HTE bias (`r sprintf("%+.2f", regime_tbl[["HTE Bias"]][3])`) pushes the naive comparison up to **ATT (`r sprintf("%+.2f", regime_tbl[["True ATT"]][3])`)** instead of ATE.
 
 ```{r}
 #| label: fig-three-term-decomp

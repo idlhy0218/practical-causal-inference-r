@@ -1,4 +1,4 @@
-# Correlation Is Not Causation
+# Causal Questions and Selection Bias
 
 Every quantitative researcher hears early on that correlation does not imply causation. Knowing the slogan, however, is different from seeing why an observed association misleads us, how severely it can distort policy decisions, and what conditions turn an observed difference into a credible causal estimate.
 
@@ -72,24 +72,28 @@ $$\tau_i = Y_i(1) - Y_i(0)$$
 
 Where:
 
-- $\tau_i$ is the true causal effect for individual $i$.
-- $Y_i(1)$ is student $i$'s outcome in the treated state.
-- $Y_i(0)$ is student $i$'s outcome in the untreated state.
+- $\tau_i$ (read "tau sub $i$") is the true causal effect of tutoring for one specific student $i$.
+- $Y_i(1)$ is student $i$'s exam score in the parallel universe where they attended tutoring.
+- $Y_i(0)$ is that *exact same* student $i$'s exam score in the parallel universe where they skipped tutoring.
 
-Across a population of students, a primary summary target is the **Average Treatment Effect (ATE)**:
+In everyday tutoring terms, imagine a student named Alex. If Alex would earn **82 points** with tutoring ($Y_{\text{Alex}}(1) = 82$) and **74 points** without tutoring ($Y_{\text{Alex}}(0) = 74$), then Alex's personal causal effect is $\tau_{\text{Alex}} = 82 - 74 = +8$ points. Because both numbers belong to the same student in the same semester, everything else about Alex—math background, sleep habits, and study motivation—is held completely identical, leaving only the pure effect of tutoring.
+
+Across a whole class or population of students, a primary summary target is the **Average Treatment Effect (ATE)**:
 
 $$\text{ATE} = E[\tau_i] = E[Y_i(1) - Y_i(0)] = E[Y_i(1)] - E[Y_i(0)]$$
 
-Where $E[\cdot]$ denotes the population average (expectation) across all students $i$.
+Where $E[\cdot]$ stands for **expected value**, which in plain language simply means the **population average** across all students. Read this equation in two equivalent ways: imagine running the exact same semester twice—first with *every* student attending tutoring, and second with *no* student attending tutoring. Whether you compute each student's personal gain $\tau_i$ and average those gains ($E[Y_i(1) - Y_i(0)]$), or take the class average under universal tutoring and subtract the class average under zero tutoring ($E[Y_i(1)] - E[Y_i(0)]$), you get the exact same number: the **ATE**.
 
-In real data, we never see both $Y_i(1)$ and $Y_i(0)$ for the same person at the same time. We observe only the potential outcome matching the treatment student $i$ actually received, linked through the **switching equation**:
+In real life, we can never run the semester twice for the same student. We observe only the single potential outcome matching what student $i$ actually did, written compactly through the **switching equation**:
 
 $$Y_i = D_i Y_i(1) + (1 - D_i) Y_i(0)$$
 
-Where:
+Read this equation as two mutually exclusive chunks linked to the gradebook outcome $Y_i$:
 
-- When $D_i = 1$, the second term vanishes and $Y_i = Y_i(1)$.
-- When $D_i = 0$, the first term vanishes and $Y_i = Y_i(0)$.
+- **$D_i Y_i(1)$ (the tutored outcome chunk):** Active only when a student attends tutoring ($D_i = 1$), recording their tutored score $Y_i(1)$ in the gradebook.
+- **$(1 - D_i) Y_i(0)$ (the untutored outcome chunk):** Active only when a student skips tutoring ($D_i = 0$), recording their untutored score $Y_i(0)$ instead.
+
+Together, the two chunks encode the fact that the gradebook ever reveals only the outcome matching each student's actual enrollment choice, while permanently hiding the alternative state.
 
 | Student $i$ | Attended Tutoring ($D_i$) | Potential Score if Tutored $Y_i(1)$ | Potential Score if Not Tutored $Y_i(0)$ | Observed Score $Y_i$ | True Individual Effect $\tau_i$ |
 |:---:|:---:|:---:|:---:|:---:|:---:|
@@ -169,11 +173,13 @@ p_researcher <- ggplot(mini_df, aes(y = student)) +
 
 ## Why Naive Comparisons Lie: Selection Bias
 
-Because we cannot compute $\tau_i$ directly for each student, the most common shortcut is the **naive difference in means** between treated and untreated students:
+Because we cannot compute $\tau_i$ directly for each student, the most common shortcut is the **naive difference in means** between tutored and untutored students:
 
 $$\hat{\Delta}_{\text{naive}} = E[Y_i \mid D_i = 1] - E[Y_i \mid D_i = 0]$$
 
-Substitute the observed outcomes ($Y_i = Y_i(1)$ when $D_i = 1$, and $Y_i = Y_i(0)$ when $D_i = 0$), then subtract and add the unobserved counterfactual average for the treated group, $E[Y_i(0) \mid D_i = 1]$:
+Read the vertical bar `|` simply as **"among"** or **"given."** So $E[Y_i \mid D_i = 1]$ means *"take only the students who attended tutoring and average their observed exam scores,"* and $E[Y_i \mid D_i = 0]$ means *"take only the students who skipped tutoring and average their observed exam scores."* Subtracting the second average from the first gives the administrator's raw score gap $\hat{\Delta}_{\text{naive}}$ (the hat on $\hat{\Delta}$ indicates a quantity computed from data).
+
+To see why this raw score gap misleads the administrator, rewrite $Y_i$ using potential outcomes ($Y_i(1)$ for tutored students, $Y_i(0)$ for untutored students), and then **subtract and add** the exact same term—the unobserved counterfactual average for tutored students, $E[Y_i(0) \mid D_i = 1]$:
 
 $$
 \begin{aligned}
@@ -184,12 +190,12 @@ E[Y_i \mid D_i = 1] - E[Y_i \mid D_i = 0]
 \end{aligned}
 $$
 
-Where:
+Each chunk in the final line answers a distinct question about our tutoring program:
 
-- $E[Y_i(1) - Y_i(0) \mid D_i = 1]$ is the **Average Treatment Effect on the Treated (ATT)**: how much tutoring actually raised scores among the students who attended.
-- $E[Y_i(0) \mid D_i = 1]$ is the **unobserved counterfactual** average score that tutored students *would* have earned had they skipped tutoring.
-- $E[Y_i(0) \mid D_i = 0]$ is the observed average score of untutored students.
-- $E[Y_i(0) \mid D_i = 1] - E[Y_i(0) \mid D_i = 0]$ is the **selection bias**: the pre-existing baseline gap between the two groups in the absence of treatment.
+- **$E[Y_i(1) - Y_i(0) \mid D_i = 1]$ (the ATT chunk):** The true average score boost among students who actually attended tutoring—comparing their observed tutored score against the unseen score those same students would have earned without tutoring.
+- **$E[Y_i(0) \mid D_i = 1] - E[Y_i(0) \mid D_i = 0]$ (the selection bias chunk):** The baseline starting gap between the two groups in a world with *no tutoring at all*. Here, $E[Y_i(0) \mid D_i = 1]$ is the unobserved no-tutoring baseline of enrollees, and $E[Y_i(0) \mid D_i = 0]$ is the observed average score of non-enrollees.
+
+Inserting the enrollees' unobserved baseline $E[Y_i(0) \mid D_i = 1]$ separates the administrator's observed gap into two cleanly distinct pieces: the genuine gain from tutoring (`ATT`) and the pre-existing difference between who chose to enroll and who did not (`Selection bias`). When the administrator looks only at the raw difference, those two chunks are blended into a single misleading number.
 
 ::: {.callout-important}
 ## Key Intuition: Reading the Selection Bias Term
@@ -236,6 +242,13 @@ Y_i(1) &= Y_i(0) + 8 && \text{(true constant effect: +8 points)} \\
 P(D_i = 1 \mid Z_i) &= \text{logit}^{-1}(-0.2 - 1.6 Z_i) && \text{(weaker students enroll more often)}
 \end{aligned}
 $$
+
+Each component of this four-line DGP represents a specific feature of our tutoring classroom:
+
+- **Prior preparation ($Z_i \sim \mathcal{N}(0, 1)$):** Each student enters the semester with a standardized preparation index centered at 0 (`0` = class average, negative values = weaker math background, positive values = stronger background).
+- **Untreated score ($Y_i(0) = 74 + 10 Z_i + \varepsilon_i$):** Three pieces determine what a student would score without tutoring—$74$ is the average baseline score, $10 Z_i$ is the score advantage from prior preparation (+10 points per standard deviation), and $\varepsilon_i \sim \mathcal{N}(0, 5^2)$ captures idiosyncratic exam-day variation (such as sleep, focus, or question luck).
+- **Treated score ($Y_i(1) = Y_i(0) + 8$):** The constant $+8$ chunk defines a uniform +8-point causal lift from tutoring above each student's own untreated baseline.
+- **Enrollment probability ($P(D_i = 1 \mid Z_i) = \text{logit}^{-1}(-0.2 - 1.6 Z_i)$):** Here $\text{logit}^{-1}(\cdot)$ maps the linear index into an enrollment probability between 0% and 100% (`plogis()` in R). The chunk $-1.6 Z_i$ encodes negative self-selection: weaker students enroll at much higher rates (about 80% at $Z_i = -1$) than already-prepared students (about 14% at $Z_i = +1$).
 
 ```{r}
 #| label: simulate-selection-bias
@@ -412,15 +425,15 @@ ggplot(regime_long, aes(x = Component, y = Points, fill = Component)) +
 
 How can a researcher eliminate selection bias even when confounders such as motivation, family support, or study habits are unobserved? The benchmark solution is **random assignment**.
 
-When treatment $D_i$ is assigned independently of all student characteristics and potential outcomes—written formally as
+When treatment $D_i$ is assigned independently of all student characteristics and potential outcomes, we write:
 
 $$(Y_i(1), Y_i(0)) \perp\!\!\!\perp D_i$$
 
-—treated and untreated students share the same distribution of baseline potential outcomes in expectation:
+Here, the pair $(Y_i(1), Y_i(0))$ represents each student's complete pair of potential exam scores, $D_i$ is their tutoring assignment, and $\perp\!\!\!\perp$ denotes statistical independence. Substantively, this condition states that receiving a tutoring seat carries zero information about a student's prior preparation or potential exam performance. As a direct consequence, both groups share the exact same expected baseline score without tutoring:
 
 $$E[Y_i(0) \mid D_i = 1] = E[Y_i(0) \mid D_i = 0] \implies \text{Selection bias} = 0$$
 
-And because random assignment also ensures $E[Y_i(1) - Y_i(0) \mid D_i = 1] = E[Y_i(1) - Y_i(0)]$, the simple difference in means is an unbiased estimator of the population **ATE**.
+Because the two baseline terms on the left are equal, the selection bias chunk drops out completely. At the same time, random assignment ensures that tutored students' average gain matches the whole class ($E[Y_i(1) - Y_i(0) \mid D_i = 1] = E[Y_i(1) - Y_i(0)]$), so the simple difference in means recovers the class-wide **ATE** without bias.
 
 Let us verify this property by repeating our study **500 times** in R under two designs: (1) observational self-selection and (2) randomized assignment (@fig-randomization-monte-carlo).
 
@@ -501,7 +514,7 @@ Across all 500 simulated studies, the randomized experiment averages **+`r sprin
 - Empirical questions fall into three distinct goals: **description**, **prediction**, and **causal inference**. Strong correlation helps prediction but does not identify causal effects.
 - Every causal effect compares two **potential outcomes**, $Y_i(1)$ and $Y_i(0)$, for the same unit. Because only one outcome is ever observed, causal inference is fundamentally a missing-data problem.
 - A naive treated-versus-control comparison equals **ATT + Selection Bias**. Selection bias can be negative (hiding or reversing a real benefit) or positive (exaggerating a modest or zero effect).
-- **Random assignment** breaks the link between treatment and baseline potential outcomes, eliminating selection bias in expectation. In Chapter 2, we generalize the potential outcomes framework to heterogeneous treatment effects, sorting on gains, and spillovers across units.
+- **Random assignment** breaks the link between treatment and baseline potential outcomes, eliminating selection bias in expectation. In Chapter 2, we extend the same tutoring example to **heterogeneous treatment effects** and compare the four core causal estimands (ATE, ATT, ATU, and CATE).
 
 ::: {.callout-tip}
 ## Practice Exercises (Try It Yourself in R)

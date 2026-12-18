@@ -12,8 +12,8 @@
 ## Current Progress (4 Parts, 15 Chapters)
 
 - **Part I. Foundations of Causal Inference (Complete):**
-  - Chapter 1 — Correlation Is Not Causation (`01_correlation_vs_causation.qmd`)
-  - Chapter 2 — The Potential Outcomes Framework (`02_potential_outcomes.qmd`)
+  - Chapter 1 — Causal Questions and Selection Bias (`01_causal_questions_and_selection_bias.qmd`)
+  - Chapter 2 — Potential Outcomes and Causal Estimands (`02_potential_outcomes_and_estimands.qmd`)
   - Chapter 3 — Causal Diagrams (DAGs) and Bad Controls (`03_causal_dags.qmd`)
 - **Part II. Experiments and Conditioning on Observables (Planned):** Chapters 4–6 (RCTs, Regression & OVB/FWL, Matching/IPW)
 - **Part III. Quasi-Experimental Designs (Planned):** Chapters 7–12 (IV/LATE, Panel & FE, DiD & Event Studies, Staggered DiD, Synthetic Control, RDD)

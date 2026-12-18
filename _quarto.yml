@@ -33,8 +33,8 @@ book:
     - index.qmd
     - part: "Part I. Foundations of Causal Inference"
       chapters:
-        - chapters/01_correlation_vs_causation.qmd
-        - chapters/02_potential_outcomes.qmd
+        - chapters/01_causal_questions_and_selection_bias.qmd
+        - chapters/02_potential_outcomes_and_estimands.qmd
         - chapters/03_causal_dags.qmd
 
 format:

@@ -72,7 +72,7 @@ DAGs and potential outcomes are not competing theories—they are two complement
 
 $$(Y_i(1), Y_i(0)) \perp\!\!\!\perp D_i \mid X_i$$
 
-Once all backdoor paths are closed and all causal paths remain open, comparing treated and untreated units with the same $X_i$ identifies the causal effect.
+Read that formula in our college-earnings example as: *"once we compare only workers who grew up with the same family background $X_i$ (the $\mid X_i$ part), whether someone earned a college degree $D_i$ is independent ($\perp\!\!\!\perp$) of hidden baseline earning differences."* Inside each family-background bracket, comparing college graduates and non-graduates behaves like a mini randomized experiment, identifying the causal effect.
 :::
 
 ## The Three Elemental Causal Structures
@@ -232,7 +232,12 @@ Y_i &= 40 + 12\,D_i + 9\,X_i + \varepsilon_i, \quad \varepsilon_i \sim \mathcal{
 \end{aligned}
 $$
 
-Here, the true causal return to college is **+12.0** ($12,000/year). Leaving $X_i$ out leaves the fork $D \leftarrow X \to Y$ open, attributing family background advantages to the college degree.
+Each chunk in this system plays a clear economic role (earnings in thousands of dollars):
+
+- **$1.3\,X_i$ (the enrollment selection chunk):** Captures how higher family socioeconomic status raises a young person's odds of completing college.
+- **$40$ and $\varepsilon_i$ (baseline and noise):** Average baseline earnings (\$40,000) for a non-college graduate from an average family ($X_i = 0$), plus idiosyncratic labor-market variation ($\varepsilon_i$).
+- **$12\,D_i$ (the true college premium):** The genuine causal return to earning a college degree (+\$12,000/year).
+- **$9\,X_i$ (the family-background earnings advantage):** The direct earnings boost associated with higher family SES (+\$9,000 per standard deviation) independent of college. Leaving $X_i$ out of the regression leaves the fork $D \leftarrow X \to Y$ open, causing the college coefficient to absorb part of this family-background chunk.
 
 ### 2. Chain (Mediator): College, Skilled Occupation, and Earnings
 
@@ -245,11 +250,14 @@ Y_i &= 40 + 4.8\,D_i + 6.0\,M_i + \varepsilon_i, \quad \varepsilon_i \sim \mathc
 \end{aligned}
 $$
 
-Substituting $M_i$ into the earnings equation gives the **true total causal effect**:
+Substituting the occupational equation $M_i$ into the earnings equation splits the **true total causal effect** of a college degree into two substantive pathways:
 
 $$\text{Total Effect} = \underbrace{4.8}_{\text{direct } (D \to Y)} + \underbrace{1.2 \times 6.0}_{\text{indirect } (D \to M \to Y)} = 4.8 + 7.2 = +12.0$$
 
-If a researcher naively controls for post-graduation occupation $M_i$, the regression holds occupation fixed and throws away the $7,200 indirect channel—reporting only **+4.8k** instead of **+12.0k**.
+- **$4.8$ (the direct pathway chunk):** The earnings premium paid to a college degree even when comparing two workers in the *exact same* occupation (holding $M_i$ fixed).
+- **$1.2 \times 6.0$ (the occupational-sorting pathway chunk):** The indirect return generated because college opens access to higher-skill occupations ($1.2$ higher skill score), which in turn pay \$6,000 more per step ($6.0$).
+
+If a researcher naively controls for post-graduation occupation $M_i$, the regression shuts down the entire \$7,200 occupational-sorting chunk and reports only the \$4,800 direct chunk instead of the \$12,000 total return.
 
 ### 3. Collider (Common Effect): Skill, Connections, and Elite Hiring
 
@@ -257,7 +265,9 @@ Finally, consider a classic labor-market collider. Suppose across all job applic
 
 $$C_i = \mathbb{1}(D_i + Y_i + \varepsilon_i > 1.2)$$
 
-Why does conditioning on hired workers ($C_i = 1$) create a fake **negative** correlation? Think about an applicant who made it past the bar ($D_i + Y_i > 1.2$): if you learn that this hired employee has very *weak* social connections ($Y_i < 0$), then they *must* have exceptionally high technical skill ($D_i > 1.2$) to have been hired at all! Conditioning on a shared outcome induces negative dependence between two independent causes.
+Here $\mathbb{1}(\cdot)$ is an **indicator function** equal to `1` (hired) when the condition inside holds and `0` (not hired) otherwise. Substantively, the chunk $D_i + Y_i + \varepsilon_i > 1.2$ encodes a compensatory hiring rule: technical skill ($D_i$) and social connections ($Y_i$) add together—alongside small interview noise ($\varepsilon_i$)—to clear the firm's `1.2` threshold, meaning strength in one trait can compensate for weakness in the other.
+
+Why does conditioning on hired workers ($C_i = 1$) create a fake **negative** correlation? Think about an applicant who made it past the bar ($D_i + Y_i > 1.2$): if you learn that this hired employee has very *weak* social connections ($Y_i < 0$), then they *must* have exceptionally high technical skill ($D_i > 1.2$) to have been hired at all. Conditioning on a shared outcome induces negative dependence between two independent causes.
 
 @fig-three-sims runs all three simulations side by side.
 
@@ -468,7 +478,7 @@ Let us audit every path between $D$ and $Y$ in @fig-college-dag before running a
 
 ### Simulating Six Regression Specifications in R
 
-Let us simulate $N = 2{,}000$ workers from @fig-college-dag where the **true total causal return to college is exactly +12.0** ($12,000/year):
+Let us simulate $N = 2{,}000$ workers from @fig-college-dag where the **true total causal return to college is exactly +12.0** (\$12,000/year):
 
 $$
 \begin{aligned}
@@ -480,7 +490,13 @@ C_i &= \mathbb{1}(0.8\,D_i + 0.14\,(Y_i - 45) + \omega_i > 1.0) && \text{(execut
 \end{aligned}
 $$
 
-Notice that substituting $M_i$ into $Y_i$ confirms the exact total causal effect of $D_i$ on $Y_i$: $4.8 + 6.0(1.2) = \mathbf{+12.0}$.
+Each line corresponds directly to a causal arrow in @fig-college-dag:
+
+- **Pre-treatment traits ($X_i, P_i$):** Two independent background factors measured before college—family SES ($X_i$, confounder) and pre-college quantitative skill ($P_i$, pure earnings predictor).
+- **College graduation ($D_i \sim \text{Bernoulli}(\text{logit}^{-1}(1.3\,X_i))$):** Here $\text{Bernoulli}(p)$ denotes a binary 0/1 draw with probability $p$. Because only $1.3\,X_i$ enters the graduation probability, $X_i$ opens a backdoor path while $P_i$ does not.
+- **Occupation mediator ($M_i = 1.2\,D_i + 0.5\,X_i + \nu_i$):** Captures how both college graduation ($1.2\,D_i$) and family background ($0.5\,X_i$) boost placement into higher-skill occupations.
+- **Annual earnings ($Y_i = 40 + 4.8\,D_i + 6.0\,M_i + 6.0\,X_i + 7.5\,P_i + \varepsilon_i$):** Combines the direct college premium ($4.8\,D_i$), the occupational wage return ($6.0\,M_i$), the family-SES earnings advantage ($6.0\,X_i$), and the return to pre-college skill ($7.5\,P_i$). Substituting $M_i$ confirms the exact **total causal return to college**: $4.8 + 6.0(1.2) = \mathbf{+12.0}$ (\$12,000/year).
+- **Executive promotion collider ($C_i = \mathbb{1}(0.8\,D_i + 0.14(Y_i - 45) + \omega_i > 1.0)$):** Captures two distinct inputs into promotion—credential signaling from college ($0.8\,D_i$) and demonstrated earnings performance ($0.14(Y_i - 45)$). Because both $D_i$ and $Y_i$ feed into $C_i$, controlling for executive status opens a collider path.
 
 We now fit **six specifications**—both in a single sample ($N = 2{,}000$) and across **500 Monte Carlo studies**—to compare every control choice (@fig-kitchen-sink).
 
