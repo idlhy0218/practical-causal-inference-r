@@ -45,14 +45,14 @@ $$\tau_i = Y_i(1) - Y_i(0)$$
 
 $\tau_i$ 옆에 붙은 작은 첨자 $i$에 주목해 보세요. 제1장에서는 모든 학생이 똑같이 +8점을 얻었으므로 첨자 $i$가 별 역할을 하지 않았습니다. 이제는 상황이 다릅니다. 튜터링을 받아 60점에서 72점으로 뛴 기초 부족 학생은 $\tau_i = 72 - 60 = +12$점이지만, 이미 86점을 받던 상위권 학생이 88점이 되었다면 $\tau_i = 88 - 86 = +2$점에 불과합니다.
 
-이처럼 $\tau_i$가 학생마다 다른 상황을 **이질적 처치효과(heterogeneous treatment effects)**라고 합니다. 이때는 단 하나의 보편적 효과가 없으므로, 연구자는 자신의 질문에 맞는 목표 요약 지표인 **모수(estimand)**를 분명히 정해야 합니다(@tbl-estimands).
+이처럼 $\tau_i$가 학생마다 다른 상황을 **이질적 처치효과(heterogeneous treatment effects)**라고 합니다. 이때는 단 하나의 보편적 효과가 없으므로, 연구자는 자신의 질문에 맞는 목표 요약 지표인 **모수(estimand)**를 분명히 정해야 합니다. 인과추론에서 가장 널리 쓰이는 네 가지 모수는 **ATE**(Average Treatment Effect, 평균처치효과), **ATT**(Average Treatment Effect on the Treated, 처치집단 평균처치효과), **ATU**(Average Treatment Effect on the Untreated, 비처치집단 평균처치효과), 그리고 **CATE**(Conditional Average Treatment Effect, 조건부 평균처치효과)입니다(@tbl-estimands).
 
 | 모수 (Estimand) | 수식 | 누구를 평균 내는가? | 튜터링 정책에서 답하는 질문 |
 |:---|:---|:---|:---|
-| **ATE** | $E[Y_i(1) - Y_i(0)]$ | 수강생 **전체** | 튜터링을 모든 수강생에게 의무화하면 평균 점수가 몇 점 오를까? |
-| **ATT** | $E[Y_i(1) - Y_i(0) \mid D_i = 1]$ | **참여한 학생들만** ($D_i = 1$) | 자발적으로 신청한 학생들에게 튜터링이 실제로 얼마나 도움이 되었는가? |
-| **ATU** | $E[Y_i(1) - Y_i(0) \mid D_i = 0]$ | **참여하지 않은 학생들만** ($D_i = 0$) | 미참여 학생들을 설득해 참여시킨다면 평균 몇 점이나 오를까? |
-| **CATE($x$)** | $E[Y_i(1) - Y_i(0) \mid X_i = x]$ | 특성 $X_i = x$인 **특정 하위집단** | 사전 준비도가 낮은 학생이 높은 학생보다 튜터링 효과가 더 큰가? |
+| **ATE** (평균처치효과) | $E[Y_i(1) - Y_i(0)]$ | 수강생 **전체** | 튜터링을 모든 수강생에게 의무화하면 평균 점수가 몇 점 오를까? |
+| **ATT** (처치집단 평균처치효과) | $E[Y_i(1) - Y_i(0) \mid D_i = 1]$ | **참여한 학생들만** ($D_i = 1$) | 자발적으로 신청한 학생들에게 튜터링이 실제로 얼마나 도움이 되었는가? |
+| **ATU** (비처치집단 평균처치효과) | $E[Y_i(1) - Y_i(0) \mid D_i = 0]$ | **참여하지 않은 학생들만** ($D_i = 0$) | 미참여 학생들을 설득해 참여시킨다면 평균 몇 점이나 오를까? |
+| **CATE($x$)** (조건부 평균처치효과) | $E[Y_i(1) - Y_i(0) \mid X_i = x]$ | 특성 $X_i = x$인 **특정 하위집단** | 사전 준비도가 낮은 학생이 높은 학생보다 튜터링 효과가 더 큰가? |
 
 : 대학 통계학 튜터링 사례로 정리한 네 가지 핵심 인과 모수. {#tbl-estimands}
 
@@ -168,7 +168,7 @@ $$\text{ATE} = \pi \cdot \text{ATT} + (1 - \pi) \cdot \text{ATU}$$
 위 12명 반에서는 참여자 절반($\pi = 0.50$, 평균 +11.0점)과 미참여자 절반($1 - \pi = 0.50$, 평균 +5.0점)이 같은 비중을 가지므로 전체 ATE가 정확히 중간인 **+8.0점**에 놓입니다. 반면 수강생의 80%가 참여했다면($\pi = 0.80$) 참여 집단의 비중이 커져 전체 ATE는 ATT 쪽에 가까운 +9.8점으로 이동합니다.
 
 ::: {.callout-note}
-## 핵심 직관: 목표 모수를 구분해야 하는 이유
+## 핵심: 목표 모수를 구분해야 하는 이유
 @fig-estimands-diagram 에서 **ATT(+11.0점)**와 **ATU(+5.0점)**는 둘 다 진짜 인과효과이며, 다만 대상 학생이 다를 뿐입니다. 자율 신청자들이 얻은 +11점 성과(ATT)만 보고 튜터링을 **수강생 전체 의무화**(ATE = +8.0점)로 확대하면, 새로 참여하게 될 미참여 학생들의 평균 상승폭(+5.0점)을 과대평가하게 됩니다.
 :::
 
@@ -176,16 +176,22 @@ $$\text{ATE} = \pi \cdot \text{ATT} + (1 - \pi) \cdot \text{ATU}$$
 
 제1장에서는 단순 평균 차이를 $\text{ATT} + \text{선택편향}$으로 분해했습니다. 그런데 학생마다 효과가 다르면($\text{ATT} \neq \text{ATU}$), 단순 비교는 전체 **ATE**와 *두 가지* 이유로 어긋납니다.
 
-$\text{ATE} = \pi \cdot \text{ATT} + (1 - \pi) \cdot \text{ATU}$를 $\text{ATT}$에 대해 정리하면 다음을 얻습니다.
+가중평균 식 $\text{ATE} = \pi \cdot \text{ATT} + (1 - \pi) \cdot \text{ATU}$에서 참여 비율 $\pi$를 $1 - (1 - \pi)$로 바꿔 적은 뒤 $(1 - \pi)$로 묶어 $\text{ATT}$에 대해 정리하면, $\text{ATT}$와 $\text{ATE}$ 사이의 관계식이 바로 드러납니다.
 
-$$\text{ATT} = \text{ATE} + (1 - \pi)(\text{ATT} - \text{ATU})$$
+$$
+\begin{aligned}
+\text{ATE} &= \bigl[1 - (1 - \pi)\bigr]\cdot \text{ATT} + (1 - \pi)\cdot \text{ATU} \\
+           &= \text{ATT} - (1 - \pi)(\text{ATT} - \text{ATU}) \\
+\Longrightarrow \quad \text{ATT} &= \text{ATE} + (1 - \pi)(\text{ATT} - \text{ATU})
+\end{aligned}
+$$
 
 오른쪽의 보정 항 $(1 - \pi)(\text{ATT} - \text{ATU})$는 참여자만의 평균 효과(ATT)가 학급 전체 평균(ATE)에서 얼마나 벗어나는지를 결정하며, 두 요소로 나뉩니다.
 
 - **$\text{ATT} - \text{ATU}$ (집단 간 효과 격차):** 튜터링에 참여한 학생이 미참여 학생보다 튜터링으로 얼마나 더 큰 점수 상승을 얻는지를 나타냅니다. 모든 학생의 효과가 비슷하다면 이 격차가 작아져 ATT와 ATE가 가까워집니다.
 - **$(1 - \pi)$ (미참여 학생의 비중):** 전체 수강생 중 튜터링을 받지 않아 ATT 계산에서 빠져 있는 집단의 크기입니다. 수강생 대부분이 이미 튜터링에 참여했다면($\pi \approx 1$) 참여자 집단이 곧 학급 전체나 다름없어지므로, 개별 효과가 다르더라도 ATT와 ATE의 차이가 미미해집니다.
 
-이제 이 식을 제1장의 $\hat{\Delta}_{\text{naive}} = \text{ATT} + \text{선택편향}$에 대입하면 완전한 3항 분해식이 됩니다.
+이제 이 식을 제1장의 2항 분해식($\hat{\Delta}_{\text{naive}} = \text{ATT} + \text{선택편향}$)에 대입해 봅시다. 제1장에서는 모든 학생의 효과가 동일해($\text{ATT} = \text{ATE} = \text{ATU}$) 기저 선택편향 항 하나만 존재했지만, 이제는 처치효과가 학생마다 달라지면서 **제1장과 달리 이질적 처치효과 편향 항이 하나 더 추가**되어 완전한 3항 분해식이 됩니다.
 
 $$
 \begin{aligned}
@@ -202,10 +208,145 @@ $$
 - **기저 선택편향**은 튜터링이 *없었을 때*($Y_i(0)$) 두 집단 사이에 원래 존재했던 점수 차이입니다.
 - **이질적 처치효과(HTE) 편향** $(1 - \pi)(\text{ATT} - \text{ATU})$은 튜터링으로 얻을 기대 이득이 큰 학생일수록 더 많이 신청할 때($\text{ATT} > \text{ATU}$) 생깁니다. 경제학에서는 이를 **이득 기반 자기선택(sorting on gains, 로이 모형)**이라고 부릅니다.
 
-쉽게 요약하면, 참여 학생과 미참여 학생의 단순 점수 비교가 전체 **ATE**와 달라지는 원인은 두 가지입니다. 두 집단의 **원래 출발선이 다르거나**(기저 선택편향), 튜터링으로 **이득을 크게 볼 학생일수록 골라서 신청했기**(HTE 편향) 때문입니다.
+쉽게 요약하면, 참여 학생과 미참여 학생의 단순 점수 비교가 전체 **ATE**와 달라지는 원인은 두 가지입니다. 두 집단의 **원래 출발선이 다르거나**(기저 선택편향), 튜터링으로 **이득을 크게 볼 학생일수록 골라서 신청했기**(HTE 편향) 때문입니다. @fig-two-biases-diagram 은 이 두 편향이 작동하는 방식의 차이를 한눈에 보여 줍니다.
+
+```{r}
+#| label: fig-two-biases-diagram
+#| fig-cap: "단순 비교가 전체 ATE에서 벗어나는 두 가지 핵심 원인의 시각적 대조. 패널 A(기저 선택편향)에서는 두 집단의 튜터링 효과가 똑같이 +8점이지만 미참여 시 출발선 Y(0)이 -18점 달라 단순 비교가 -10점으로 뒤집힌다. 패널 B(이질적 처치효과 편향)에서는 두 집단의 출발선이 70점으로 완전히 같아 기저 편향이 0이지만, 효과가 큰 학생(+12)이 참여하고 작은 학생(+4)이 불참해 단순 비교(+12)가 전체 ATE(+8)보다 +4점 높게 나타난다."
+#| fig-width: 10.6
+#| fig-height: 5.0
+
+# 공통 점 스타일: 채워진 점 = 관찰값, 빈 점 = 미관찰 반사실
+# 패널 A: 기저 선택편향 (출발선 다름, 효과는 동일 +8)
+p_bias_base <- ggplot() +
+  # 수평 점선 가이드 (출발선 67 vs 85)
+  annotate("segment", x = 1.04, xend = 1.56, y = 67, yend = 67,
+           linetype = "dotted", color = col_gold, linewidth = 0.8) +
+  annotate("segment", x = 1.54, xend = 1.96, y = 85, yend = 85,
+           linetype = "dotted", color = col_gold, linewidth = 0.8) +
+  # 기저 선택편향 세로 화살표 (85 -> 67)
+  annotate("segment", x = 1.55, xend = 1.55, y = 84.3, yend = 67.7,
+           color = col_gold, linewidth = 1.25,
+           arrow = arrow(ends = "both", length = unit(0.18, "cm"), type = "closed")) +
+  annotate("label", x = 1.55, y = 76.0,
+           label = "기저 선택편향\n67 - 85 = -18점",
+           size = 3.0, fontface = "bold", color = "#8A5A00",
+           fill = "#FBF3E2", label.size = 0.35, family = "Malgun Gothic") +
+  # 참여 집단 (x = 1): Y(0) = 67 -> Y(1) = 75
+  annotate("segment", x = 1, xend = 1, y = 68.4, yend = 73.6,
+           color = col_jade, linewidth = 1.25,
+           arrow = arrow(length = unit(0.17, "cm"), type = "closed")) +
+  annotate("point", x = 1, y = 67, shape = 21, size = 4.2, stroke = 1.2,
+           color = col_indigo, fill = "white") +
+  annotate("point", x = 1, y = 75, shape = 24, size = 4.3, stroke = 0.9,
+           color = col_vermilion, fill = col_vermilion) +
+  annotate("text", x = 0.91, y = 75.2, label = "관찰 Y(1) = 75", hjust = 1,
+           size = 2.95, fontface = "bold", color = col_vermilion, family = "Malgun Gothic") +
+  annotate("text", x = 0.91, y = 71.0, label = "ATT = +8", hjust = 1,
+           size = 2.95, fontface = "bold", color = col_jade, family = "Malgun Gothic") +
+  annotate("text", x = 0.91, y = 66.8, label = "미관찰 Y(0) = 67", hjust = 1,
+           size = 2.85, color = col_indigo, family = "Malgun Gothic") +
+  # 미참여 집단 (x = 2): Y(0) = 85 -> Y(1) = 93
+  annotate("segment", x = 2, xend = 2, y = 86.4, yend = 91.6,
+           color = col_jade, linetype = "dashed", linewidth = 1.05,
+           arrow = arrow(length = unit(0.16, "cm"), type = "closed")) +
+  annotate("point", x = 2, y = 85, shape = 21, size = 4.3, stroke = 0.9,
+           color = col_indigo, fill = col_indigo) +
+  annotate("point", x = 2, y = 93, shape = 24, size = 4.2, stroke = 1.2,
+           color = col_vermilion, fill = "white") +
+  annotate("text", x = 2.09, y = 93.2, label = "미관찰 Y(1) = 93", hjust = 0,
+           size = 2.85, color = col_vermilion, family = "Malgun Gothic") +
+  annotate("text", x = 2.09, y = 89.0, label = "ATU = +8", hjust = 0,
+           size = 2.95, fontface = "bold", color = col_jade, family = "Malgun Gothic") +
+  annotate("text", x = 2.09, y = 84.8, label = "관찰 Y(0) = 85", hjust = 0,
+           size = 2.95, fontface = "bold", color = col_indigo, family = "Malgun Gothic") +
+  # 하단 요약 배너
+  annotate("label", x = 1.5, y = 60.5,
+           label = "단순 비교 = 75 - 85 = -10  (= ATE +8 + 기저 편향 -18)",
+           size = 2.85, fontface = "bold", color = "#262422",
+           fill = "white", label.size = 0.3, family = "Malgun Gothic") +
+  scale_x_continuous(breaks = c(1, 2), labels = c("참여 집단 (D = 1)", "미참여 집단 (D = 0)")) +
+  coord_cartesian(xlim = c(0.28, 2.78), ylim = c(58, 98)) +
+  labs(
+    title = "A. 기저 선택편향 (출발선 Y(0) 차이)",
+    subtitle = "효과(+8)는 같아도 참여 집단의 원래 출발선이 낮아 부호가 뒤집힘",
+    x = NULL,
+    y = "시험 점수"
+  ) +
+  theme_book
+
+# 패널 B: 이질적 처치효과 편향 (출발선 동일 70, 효과 다름 +12 vs +4)
+p_bias_hte <- ggplot() +
+  # 동일 출발선 (Y(0) = 70, 두 원 사이만 연결해 텍스트와 겹치지 않도록 처리)
+  annotate("segment", x = 1.06, xend = 1.94, y = 70, yend = 70,
+           linetype = "dashed", color = "#8A837A", linewidth = 0.85) +
+  annotate("label", x = 1.5, y = 65.8,
+           label = "출발선 동일: Y(0) = 70 (기저 편향 = 0)",
+           size = 2.8, fontface = "bold", color = "#5C5752",
+           fill = "#F8F3EC", label.size = 0.25, family = "Malgun Gothic") +
+  # 전체 ATE 기준선 (70 + 8 = 78) 및 ATT 수준선 (82)
+  annotate("segment", x = 1.06, xend = 2.14, y = 78, yend = 78,
+           linetype = "dashed", color = col_jade, linewidth = 0.85) +
+  annotate("text", x = 2.18, y = 78.0, label = "ATE 기준\n(+8 -> 78)", hjust = 0,
+           size = 2.75, fontface = "bold", color = col_jade, lineheight = 1.05, family = "Malgun Gothic") +
+  annotate("segment", x = 1.06, xend = 1.50, y = 82, yend = 82,
+           linetype = "dotted", color = col_indigo, linewidth = 0.8) +
+  # HTE 편향 세로 화살표 (78 -> 82, +4점)
+  annotate("segment", x = 1.48, xend = 1.48, y = 78.3, yend = 81.7,
+           color = col_indigo, linewidth = 1.35,
+           arrow = arrow(ends = "both", length = unit(0.15, "cm"), type = "closed")) +
+  annotate("segment", x = 1.60, xend = 1.51, y = 88.2, yend = 80.3,
+           color = col_indigo, linewidth = 0.65) +
+  annotate("label", x = 1.62, y = 90.8,
+           label = "이질적 처치효과(HTE) 편향 = +4점\n(1 - π)(ATT - ATU) = 0.5 × (12 - 4)",
+           size = 2.85, fontface = "bold", color = col_indigo,
+           fill = "#EBF2F7", label.size = 0.35, lineheight = 1.15, family = "Malgun Gothic") +
+  # 참여 집단 (x = 1): Y(0) = 70 -> Y(1) = 82 (+12)
+  annotate("segment", x = 1, xend = 1, y = 71.4, yend = 80.6,
+           color = col_jade, linewidth = 1.25,
+           arrow = arrow(length = unit(0.17, "cm"), type = "closed")) +
+  annotate("point", x = 1, y = 70, shape = 21, size = 4.2, stroke = 1.2,
+           color = col_indigo, fill = "white") +
+  annotate("point", x = 1, y = 82, shape = 24, size = 4.3, stroke = 0.9,
+           color = col_vermilion, fill = col_vermilion) +
+  annotate("text", x = 0.91, y = 82.0, label = "관찰 Y(1) = 82", hjust = 1,
+           size = 2.95, fontface = "bold", color = col_vermilion, family = "Malgun Gothic") +
+  annotate("text", x = 0.91, y = 76.0, label = "ATT = +12", hjust = 1,
+           size = 2.95, fontface = "bold", color = col_jade, family = "Malgun Gothic") +
+  annotate("text", x = 0.91, y = 70.0, label = "미관찰 Y(0) = 70", hjust = 1,
+           size = 2.85, color = col_indigo, family = "Malgun Gothic") +
+  # 미참여 집단 (x = 2): Y(0) = 70 -> Y(1) = 74 (+4)
+  annotate("segment", x = 2, xend = 2, y = 71.1, yend = 73.1,
+           color = col_jade, linetype = "dashed", linewidth = 1.05,
+           arrow = arrow(length = unit(0.13, "cm"), type = "closed")) +
+  annotate("point", x = 2, y = 70, shape = 21, size = 4.3, stroke = 0.9,
+           color = col_indigo, fill = col_indigo) +
+  annotate("point", x = 2, y = 74, shape = 24, size = 4.2, stroke = 1.2,
+           color = col_vermilion, fill = "white") +
+  annotate("text", x = 2.09, y = 74.2, label = "미관찰 Y(1) = 74 (ATU +4)", hjust = 0,
+           size = 2.75, color = col_vermilion, family = "Malgun Gothic") +
+  annotate("text", x = 2.09, y = 70.0, label = "관찰 Y(0) = 70", hjust = 0,
+           size = 2.95, fontface = "bold", color = col_indigo, family = "Malgun Gothic") +
+  # 하단 요약 배너
+  annotate("label", x = 1.5, y = 60.5,
+           label = "단순 비교 = 82 - 70 = +12  (= ATE +8 + HTE 편향 +4)",
+           size = 2.85, fontface = "bold", color = "#262422",
+           fill = "white", label.size = 0.3, family = "Malgun Gothic") +
+  scale_x_continuous(breaks = c(1, 2), labels = c("참여 집단 (D = 1)", "미참여 집단 (D = 0)")) +
+  coord_cartesian(xlim = c(0.28, 2.88), ylim = c(58, 98)) +
+  labs(
+    title = "B. 이질적 처치효과(HTE) 편향 (상승폭 차이)",
+    subtitle = "출발선(70점)은 같아도 효과가 큰 학생이 참여해 ATE(+8)보다 과대추정",
+    x = NULL,
+    y = NULL
+  ) +
+  theme_book
+
+p_bias_base + p_bias_hte + plot_layout(widths = c(1, 1.04))
+```
 
 ::: {.callout-important}
-## 핵심 직관: 기저 선택편향이 0이어도 ATE와 다를 수 있다
+## 핵심: 기저 선택편향이 0이어도 ATE와 다를 수 있다
 참여 집단과 미참여 집단이 튜터링 없이 받을 평균 점수가 *완전히 같아서* 기저 선택편향이 0이라고 해 봅시다. 그래도 1:1 튜터링이 자신의 학습 스타일에 잘 맞는 학생들(큰 상승을 기대하는 학생들)이 더 많이 신청하면($\text{ATT} > \text{ATU}$), 단순 평균 차이는 **ATE가 아니라 ATT**를 추정하며 전체 ATE보다 $(1 - \pi)(\text{ATT} - \text{ATU})$만큼 크게 나옵니다.
 :::
 
@@ -215,14 +356,14 @@ $$
 
 | 학생 $i$ | 참여 ($D_i$) | 미참여 점수 $Y_i(0)$ | 참여 점수 $Y_i(1)$ | 개별 상승 $\tau_i$ | 관찰 점수 $Y_i$ |
 |:---:|:---:|:---:|:---:|:---:|:---:|
-| 1 | 1 (참여) | 68 | 80 | +12 | 80 |
-| 2 | 1 (참여) | 70 | 80 | +10 | 80 |
-| 3 | 1 (참여) | 72 | 86 | +14 | 86 |
-| 4 | 0 (미참여) | 68 | 70 | +2 | 68 |
-| 5 | 0 (미참여) | 70 | 74 | +4 | 70 |
-| 6 | 0 (미참여) | 72 | 78 | +6 | 72 |
+| 1 | 1 (참여) | [68]{.cf-cell} | 80 | +12 | 80 |
+| 2 | 1 (참여) | [70]{.cf-cell} | 80 | +10 | 80 |
+| 3 | 1 (참여) | [72]{.cf-cell} | 86 | +14 | 86 |
+| 4 | 0 (미참여) | 68 | [70]{.cf-cell} | +2 | 68 |
+| 5 | 0 (미참여) | 70 | [74]{.cf-cell} | +4 | 70 |
+| 6 | 0 (미참여) | 72 | [78]{.cf-cell} | +6 | 72 |
 
-: 기저 선택편향이 0이면서 이득 기반 자기선택이 작동하는 학생 6명의 손계산 표. {#tbl-hand-calc-ch2}
+: 기저 선택편향이 0이면서 이득 기반 자기선택이 작동하는 학생 6명의 손계산 표. 연한 음영으로 표시된 셀은 현실에서는 관찰할 수 없는 반사실 시나리오(참여 학생의 미참여 점수 및 미참여 학생의 참여 점수)를 나타낸다. {#tbl-hand-calc-ch2}
 
 각 항목을 손으로 검산해 봅시다.
 
@@ -238,7 +379,7 @@ $$
 
 ## R 시뮬레이션으로 이질적 효과와 선택 방식 확인하기
 
-제1장의 가상 통계학 수업($N = 2{,}000$명)으로 돌아가 **수식 딱 하나만** 바꿔 봅시다. 모든 학생에게 동일했던 +8점 대신, 사전 준비도 $Z_i$가 낮을수록 튜터링 효과가 크고 여기에 개인별 학습 궁합 $\eta_i$가 더해지도록 설정합니다.
+제1장의 통계학 수업 사례($N = 2{,}000$명)로 돌아가 **수식 딱 하나만** 바꿔 봅시다. 모든 학생에게 동일했던 +8점 대신, 사전 준비도 $Z_i$가 낮을수록 튜터링 효과가 크고 여기에 개인별 학습 궁합 $\eta_i$가 더해지도록 설정합니다.
 
 $$
 \begin{aligned}
@@ -249,17 +390,21 @@ Y_i(1) &= Y_i(0) + \tau_i && \text{(참여 시 잠재 점수)}
 \end{aligned}
 $$
 
-새로 도입한 세 번째 식 $\tau_i = 8.0 - 3.5\,Z_i + \eta_i$의 세 항은 학생마다 튜터링 효과가 달라지는 원인을 각각 반영합니다.
+네 줄의 수식에서 각 변수와 항이 통계학 수업 사례에서 담당하는 역할은 다음과 같습니다.
 
-- **$8.0$ (평균 기준 효과):** 사전 준비도가 학급 평균 수준($Z_i = 0$)인 학생에게 기대되는 기본 점수 상승폭입니다.
-- **$-3.5\,Z_i$ (사전 준비도에 따른 체감 효과):** 기초가 부족한 학생일수록 튜터링의 보충 효과가 크고($Z_i = -1$일 때 기대 상승폭 +11.5점), 이미 준비가 탄탄한 학생일수록 추가 상승 여지가 작아지는($Z_i = +1$일 때 +4.5점) 구조를 나타냅니다.
-- **$+\eta_i$ (개인별 학습 적합도):** 사전 준비도가 같은 학생들 사이에서도 1:1 질의응답 방식이 잘 맞는지($\eta_i > 0$), 아니면 혼자 정리하는 편이 맞는지($\eta_i < 0$)에 따라 달라지는 개인 고유의 반응 차이입니다. $Z_i$와 $\eta_i$의 학급 평균이 모두 0이므로 전체 **ATE는 제1장과 똑같이 +8.0점**으로 유지됩니다.
+- **사전 학습 준비도 ($Z_i \sim \mathcal{N}(0, 1)$):** 제1장과 마찬가지로 각 학생이 학기 초에 지닌 표준화된 기초 실력입니다. 평균이 0이고 표준편차가 1인 표준정규분포에서 추출되므로, $Z_i = 0$은 학급 평균 수준의 학생, 음수($Z_i < 0$)는 기초가 부족한 학생, 양수($Z_i > 0$)는 사전 준비가 잘된 학생을 나타냅니다.
+- **미참여 시 기저 점수 ($Y_i(0) = 74 + 10\,Z_i + \varepsilon_i$):** 튜터링을 받지 않았을 때 받을 잠재 점수 역시 제1장과 동일합니다. 평균 준비도 학생의 기본 점수($74$), 사전 준비도가 1표준편차 높아질수록 커지는 기저 점수 우위($10\,Z_i$), 그리고 평균 0·표준편차 5인 정규분포에서 추출되는 시험 당일 개인 변동($\varepsilon_i \sim \mathcal{N}(0, 5^2)$)으로 구성됩니다.
+- **이질적 개별 처치효과 ($\tau_i = 8.0 - 3.5\,Z_i + \eta_i$):** 제1장의 고정 효과 $+8$을 대체해 새로 도입한 핵심 식으로, 세 항이 각 학생 고유의 점수 상승폭을 결정합니다.
+  - **$8.0$ (평균 기준 효과):** 사전 준비도가 학급 평균 수준($Z_i = 0$)이고 학습 궁합도 평균($\eta_i = 0$)인 학생의 기대 상승폭입니다.
+  - **$-3.5\,Z_i$ (사전 준비도에 따른 체감 효과):** 사전 준비도 $Z_i$가 기저 점수 $Y_i(0)$뿐 아니라 튜터링 효과 $\tau_i$에도 영향을 미치는 경로입니다. 계수가 음수이므로 기초가 부족한 학생일수록 보충 효과가 크게 나타나고($Z_i = -1$일 때 기대 상승폭 +11.5점), 이미 준비가 탄탄한 학생일수록 추가 상승 여지가 작아집니다($Z_i = +1$일 때 +4.5점).
+  - **$+\eta_i$ (개인별 학습 궁합, $\eta_i \sim \mathcal{N}(0, 2.5^2)$):** 평균 0·표준편차 2.5인 정규분포에서 추출되며, 사전 준비도 $Z_i$나 기저 점수 $Y_i(0)$와는 완전히 독립입니다. 기초 실력이 똑같은 학생들 사이에서도 1:1 질의응답 방식이 잘 맞는 학생($\eta_i > 0$)과 혼자 정리하는 편이 맞는 학생($\eta_i < 0$) 사이의 개인차를 반영합니다. $Z_i$와 $\eta_i$의 학급 평균이 모두 0이므로 학급 전체 **ATE는 제1장과 똑같이 +8.0점**으로 유지됩니다.
+- **참여 시 잠재 점수 ($Y_i(1) = Y_i(0) + \tau_i$):** 학생 본인의 미참여 점수 $Y_i(0)$에 그 학생만의 개별 상승폭 $\tau_i$가 더해진 결과입니다.
 
-동일한 2,000명에 대해 세 가지 참여 방식을 비교해 봅시다.
+이제 동일한 2,000명의 학생에 대해 **누가 튜터링에 참여하는지**를 결정하는 세 가지 방식을 비교해 봅시다.
 
-1. **무작위 배정(RCT):** 동전 던지기 $P(D_i = 1) = 0.50$.
-2. **기초가 부족한 학생이 참여($Z_i$가 낮을수록):** 제1장과 같은 패턴, $P(D_i = 1 \mid Z_i) = \text{logit}^{-1}(-1.5\,Z_i)$.
-3. **학습 궁합이 잘 맞는 학생이 참여($\eta_i$가 클수록):** 기저 점수 $Y_i(0)$와는 완전히 무관하지만 튜터링과 궁합이 좋은 학생이 더 많이 신청, $P(D_i = 1 \mid \eta_i) = \text{logit}^{-1}(0.75\,\eta_i)$.
+1. **무작위 배정(RCT):** $P(D_i = 1) = 0.50$. 사전 준비도($Z_i$)나 학습 궁합($\eta_i$)과 무관하게 동전 던지기로 절반을 배정하므로 기저 편향과 HTE 편향이 모두 0이 됩니다.
+2. **기초가 부족한 학생이 참여($Z_i$에 따른 선택):** $P(D_i = 1 \mid Z_i) = \text{logit}^{-1}(-1.5\,Z_i)$. $-1.5\,Z_i$ 항 때문에 사전 준비도가 낮을수록 참여 확률이 높아집니다. $Z_i$가 기저 점수 $Y_i(0)$와 개별 효과 $\tau_i$ 양쪽에 모두 들어가므로, 음(-)의 기저 선택편향과 양(+)의 HTE 편향이 동시에 작동합니다.
+3. **학습 궁합이 잘 맞는 학생이 참여($\eta_i$에 따른 선택):** $P(D_i = 1 \mid \eta_i) = \text{logit}^{-1}(0.75\,\eta_i)$. $0.75\,\eta_i$ 항 때문에 튜터링과 궁합이 좋은 학생($\eta_i > 0$)일수록 더 많이 신청합니다. $\eta_i$는 기저 점수 $Y_i(0)$와는 독립이지만 개별 효과 $\tau_i$에는 직접 들어가므로, 기저 선택편향은 0인 상태에서 순수한 이득 기반 자기선택(HTE 편향)만 발생합니다.
 
 ```{r}
 #| label: sim-heterogeneous-students
@@ -309,14 +454,14 @@ regime_tbl <- bind_rows(
 )
 
 kable(regime_tbl, align = c("l", rep("r", 7)),
-      caption = "가상 통계학 수업(N = 2,000명)에서 참여 방식별 3항 편향 분해 결과.")
+      caption = "통계학 수업 시뮬레이션(N = 2,000명)에서 참여 방식별 3항 편향 분해 결과.")
 ```
 
 @fig-heterogeneity-tutoring 은 기초가 부족한 학생들이 더 많이 참여하는 경우(방식 2)의 개별 효과 분포와 사전 준비도별 CATE를 보여 줍니다. 참여자 평균 효과(**ATT = +`r sprintf("%.2f", regime_tbl[["참 ATT"]][2])`점**)가 미참여자(**ATU = +`r sprintf("%.2f", regime_tbl[["참 ATU"]][2])`점**)보다 뚜렷하게 크며, 사전 준비도가 높아질수록 기대 점수 상승폭(CATE)이 오른쪽 아래로 내려갑니다.
 
 ```{r}
 #| label: fig-heterogeneity-tutoring
-#| fig-cap: "가상 통계학 수업(N = 2,000명)의 이질적 튜터링 효과. 패널 A는 기초가 부족한 학생이 많이 참여할 때 참여 집단의 개별 상승폭(ATT)이 미참여 집단(ATU)보다 크게 높고 전체 ATE가 그 사이에 놓임을 보여 준다. 패널 B는 사전 준비도별 조건부 평균처치효과(CATE)로, 준비도가 낮을수록 튜터링 효과가 크다."
+#| fig-cap: "통계학 수업 시뮬레이션(N = 2,000명)의 이질적 튜터링 효과. 패널 A는 기초가 부족한 학생이 많이 참여할 때 참여 집단의 개별 상승폭(ATT)이 미참여 집단(ATU)보다 크게 높고 전체 ATE가 그 사이에 놓임을 보여 준다. 패널 B는 사전 준비도별 조건부 평균처치효과(CATE)로, 준비도가 낮을수록 튜터링 효과가 크다."
 #| fig-width: 10.2
 #| fig-height: 4.5
 

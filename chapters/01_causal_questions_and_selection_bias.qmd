@@ -212,12 +212,12 @@ Before simulating 1,000 students in R, check the algebra on the four students fr
 
 | Student $i$ | $D_i$ | $Y_i(1)$ | $Y_i(0)$ | Observed $Y_i$ | True $\tau_i = Y_i(1) - Y_i(0)$ |
 |:---:|:---:|:---:|:---:|:---:|:---:|
-| 1 | 1 | 78 | 70 | 78 | +8 |
-| 2 | 1 | 72 | 64 | 72 | +8 |
-| 3 | 0 | 96 | 88 | 88 | +8 |
-| 4 | 0 | 90 | 82 | 82 | +8 |
+| 1 | 1 | 78 | [70]{.cf-cell} | 78 | +8 |
+| 2 | 1 | 72 | [64]{.cf-cell} | 72 | +8 |
+| 3 | 0 | [96]{.cf-cell} | 88 | 88 | +8 |
+| 4 | 0 | [90]{.cf-cell} | 82 | 82 | +8 |
 
-: Complete potential outcomes for four students used in the hand calculation. {#tbl-hand-calc}
+: Complete potential outcomes for four students used in the hand calculation. Shaded cells mark unobserved counterfactual scenarios (what tutored students would have scored without tutoring, and what untutored students would have scored with tutoring). {#tbl-hand-calc}
 
 Compute each component directly:
 
@@ -245,8 +245,8 @@ $$
 
 Each component of this four-line DGP represents a specific feature of our tutoring classroom:
 
-- **Prior preparation ($Z_i \sim \mathcal{N}(0, 1)$):** Each student enters the semester with a standardized preparation index centered at 0 (`0` = class average, negative values = weaker math background, positive values = stronger background).
-- **Untreated score ($Y_i(0) = 74 + 10 Z_i + \varepsilon_i$):** Three pieces determine what a student would score without tutoring—$74$ is the average baseline score, $10 Z_i$ is the score advantage from prior preparation (+10 points per standard deviation), and $\varepsilon_i \sim \mathcal{N}(0, 5^2)$ captures idiosyncratic exam-day variation (such as sleep, focus, or question luck).
+- **Prior preparation ($Z_i \sim \mathcal{N}(0, 1)$):** Here $\sim$ means "is drawn randomly from," and $\mathcal{N}(0, 1)$ denotes a **standard normal distribution with mean 0 and variance (standard deviation) 1**. Each student thus enters the semester with a bell-shaped standardized preparation index ($0$ = class average, negative values = weaker math background, positive values = stronger background).
+- **Untreated score ($Y_i(0) = 74 + 10 Z_i + \varepsilon_i$):** Three pieces determine what a student would score without tutoring—$74$ is the average baseline score, $10 Z_i$ is the score advantage from prior preparation (+10 points per standard deviation), and $\varepsilon_i \sim \mathcal{N}(0, 5^2)$ (normal with mean 0 and standard deviation 5) captures idiosyncratic exam-day variation (such as sleep, focus, or question luck).
 - **Treated score ($Y_i(1) = Y_i(0) + 8$):** The constant $+8$ chunk defines a uniform +8-point causal lift from tutoring above each student's own untreated baseline.
 - **Enrollment probability ($P(D_i = 1 \mid Z_i) = \text{logit}^{-1}(-0.2 - 1.6 Z_i)$):** Here $\text{logit}^{-1}(\cdot)$ maps the linear index into an enrollment probability between 0% and 100% (`plogis()` in R). The chunk $-1.6 Z_i$ encodes negative self-selection: weaker students enroll at much higher rates (about 80% at $Z_i = -1$) than already-prepared students (about 14% at $Z_i = +1$).
 

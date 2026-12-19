@@ -45,14 +45,14 @@ $$\tau_i = Y_i(1) - Y_i(0)$$
 
 Notice the little subscript $i$ attached to $\tau_i$. In Chapter 1, $\tau_i$ was the same constant (+8) for everyone, so the subscript hardly mattered. Now the subscript $i$ does real work: for a struggling student who jumps from 60 to 72 with tutoring, $\tau_i = 72 - 60 = +12$ points; for an already-prepared student who moves from 86 to 88, $\tau_i = 88 - 86 = +2$ points.
 
-When $\tau_i$ varies from student to student—called **heterogeneous treatment effects**—there is no single universal gain. Instead, researchers define a specific target summary, called an **estimand**, that matches their policy question (@tbl-estimands).
+When $\tau_i$ varies from student to student—called **heterogeneous treatment effects**—there is no single universal gain. Instead, researchers define a specific target summary, called an **estimand**, that matches their policy question. The four core estimands are the **ATE** (Average Treatment Effect), **ATT** (Average Treatment Effect on the Treated), **ATU** (Average Treatment Effect on the Untreated), and **CATE** (Conditional Average Treatment Effect) (@tbl-estimands).
 
 | Estimand | Formula | Who gets averaged? | Tutoring policy question it answers |
 |:---|:---|:---|:---|
-| **ATE** | $E[Y_i(1) - Y_i(0)]$ | **All students** in the course. | What happens if the university makes tutoring mandatory for everyone? |
-| **ATT** | $E[Y_i(1) - Y_i(0) \mid D_i = 1]$ | **Only tutored students** ($D_i = 1$). | How much did tutoring actually help the students who chose to enroll? |
-| **ATU** | $E[Y_i(1) - Y_i(0) \mid D_i = 0]$ | **Only untutored students** ($D_i = 0$). | How much would non-attendees gain if we persuaded them to join? |
-| **CATE($x$)** | $E[Y_i(1) - Y_i(0) \mid X_i = x]$ | Students in a **specific subgroup** ($X_i = x$). | Does tutoring help low-preparation students more than high-preparation students? |
+| **ATE** (Average Treatment Effect) | $E[Y_i(1) - Y_i(0)]$ | **All students** in the course. | What happens if the university makes tutoring mandatory for everyone? |
+| **ATT** (Average Treatment Effect on the Treated) | $E[Y_i(1) - Y_i(0) \mid D_i = 1]$ | **Only tutored students** ($D_i = 1$). | How much did tutoring actually help the students who chose to enroll? |
+| **ATU** (Average Treatment Effect on the Untreated) | $E[Y_i(1) - Y_i(0) \mid D_i = 0]$ | **Only untutored students** ($D_i = 0$). | How much would non-attendees gain if we persuaded them to join? |
+| **CATE($x$)** (Conditional Average Treatment Effect) | $E[Y_i(1) - Y_i(0) \mid X_i = x]$ | Students in a **specific subgroup** ($X_i = x$). | Does tutoring help low-preparation students more than high-preparation students? |
 
 : The four primary causal estimands illustrated with the university tutoring program. {#tbl-estimands}
 
@@ -175,16 +175,22 @@ In @fig-estimands-diagram, both **ATT (+11.0 points)** and **ATU (+5.0 points)**
 
 In Chapter 1, we decomposed the naive difference in means into $\text{ATT} + \text{Selection bias}$. Once tutoring gains vary across students ($\text{ATT} \neq \text{ATU}$), the naive comparison differs from the class-wide **ATE** for *two* separate reasons rather than one.
 
-Start from $\text{ATE} = \pi \cdot \text{ATT} + (1 - \pi) \cdot \text{ATU}$ and solve for $\text{ATT}$:
+To see how $\text{ATT}$ relates to $\text{ATE}$, rewrite the enrolled share $\pi$ as $1 - (1 - \pi)$ inside $\text{ATE} = \pi \cdot \text{ATT} + (1 - \pi) \cdot \text{ATU}$, collect the $(1 - \pi)$ terms, and isolate $\text{ATT}$:
 
-$$\text{ATT} = \text{ATE} + (1 - \pi)(\text{ATT} - \text{ATU})$$
+$$
+\begin{aligned}
+\text{ATE} &= \bigl[1 - (1 - \pi)\bigr]\cdot \text{ATT} + (1 - \pi)\cdot \text{ATU} \\
+           &= \text{ATT} - (1 - \pi)(\text{ATT} - \text{ATU}) \\
+\Longrightarrow \quad \text{ATT} &= \text{ATE} + (1 - \pi)(\text{ATT} - \text{ATU})
+\end{aligned}
+$$
 
 Look closely at the adjustment chunk $(1 - \pi)(\text{ATT} - \text{ATU})$, which measures how far participants' average gain (ATT) pulls away from the whole-class average (ATE):
 
 - **$\text{ATT} - \text{ATU}$ (the effect gap between groups):** Measures how much more tutoring helps enrollees than non-enrollees. When tutoring helps everyone equally, this gap disappears and ATT equals ATE.
 - **$(1 - \pi)$ (the share left out of tutoring):** Measures the weight of the untutored portion of the class. When nearly everyone enrolls ($\pi$ close to 1), enrollees *are* virtually the entire class, so ATT and ATE barely differ even when individual gains vary widely.
 
-Now substitute this expression for $\text{ATT}$ into Chapter 1's equation $\hat{\Delta}_{\text{naive}} = \text{ATT} + \text{Selection bias}$:
+Now substitute this expression for $\text{ATT}$ into Chapter 1's two-term decomposition ($\hat{\Delta}_{\text{naive}} = \text{ATT} + \text{Selection bias}$). Unlike Chapter 1—where constant treatment effects ($\text{ATT} = \text{ATE} = \text{ATU}$) left only baseline selection bias—allowing heterogeneous effects adds **one extra bias term**, yielding the complete three-term decomposition:
 
 $$
 \begin{aligned}
@@ -201,7 +207,134 @@ Where:
 - **Baseline selection bias** is the gap in what tutored and untutored students *would have scored without tutoring* ($Y_i(0)$).
 - **Heterogeneous treatment effect (HTE) bias**, $(1 - \pi)(\text{ATT} - \text{ATU})$, appears whenever students who benefit more from tutoring are also more likely to enroll ($\text{ATT} > \text{ATU}$)—a pattern economists call **sorting on gains** (or the Roy model).
 
-In plain English, the three-term equation tells us that a raw comparison of tutored and untutored students can miss the class-wide **ATE** for two independent reasons: either the two groups started at **different baseline scores** (`Baseline selection bias`), or the students who stood to gain the most were the ones who **chose to sign up** (`HTE bias`).
+In plain English, the three-term equation tells us that a raw comparison of tutored and untutored students can miss the class-wide **ATE** for two independent reasons: either the two groups started at **different baseline scores** (`Baseline selection bias`), or the students who stood to gain the most were the ones who **chose to sign up** (`HTE bias`). @fig-two-biases-diagram contrasts these two mechanisms side by side.
+
+```{r}
+#| label: fig-two-biases-diagram
+#| fig-cap: "Visual contrast between the two bias terms in the three-term decomposition. In Panel A (baseline selection bias), both groups share the exact same +8-point tutoring lift, but tutored students start -18 points lower in Y(0), flipping the naive comparison to -10. In Panel B (HTE bias), both groups start at the exact same 70-point baseline (zero baseline bias), yet students with larger gains (+12) enroll while smaller-gain students (+4) stay out, pulling the naive comparison (+12) +4 points above the class-wide ATE (+8)."
+#| fig-width: 10.6
+#| fig-height: 5.0
+
+# Panel A: Baseline selection bias (different starting lines, identical +8 gain)
+p_bias_base <- ggplot() +
+  annotate("segment", x = 1.04, xend = 1.56, y = 67, yend = 67,
+           linetype = "dotted", color = col_gold, linewidth = 0.8) +
+  annotate("segment", x = 1.54, xend = 1.96, y = 85, yend = 85,
+           linetype = "dotted", color = col_gold, linewidth = 0.8) +
+  annotate("segment", x = 1.55, xend = 1.55, y = 84.3, yend = 67.7,
+           color = col_gold, linewidth = 1.25,
+           arrow = arrow(ends = "both", length = unit(0.18, "cm"), type = "closed")) +
+  annotate("label", x = 1.55, y = 76.0,
+           label = "Baseline selection bias\n67 - 85 = -18 pts",
+           size = 2.9, fontface = "bold", color = "#8A5A00",
+           fill = "#FBF3E2", label.size = 0.35) +
+  # Tutored (x = 1): Y(0) = 67 -> Y(1) = 75
+  annotate("segment", x = 1, xend = 1, y = 68.4, yend = 73.6,
+           color = col_jade, linewidth = 1.25,
+           arrow = arrow(length = unit(0.17, "cm"), type = "closed")) +
+  annotate("point", x = 1, y = 67, shape = 21, size = 4.2, stroke = 1.2,
+           color = col_indigo, fill = "white") +
+  annotate("point", x = 1, y = 75, shape = 24, size = 4.3, stroke = 0.9,
+           color = col_vermilion, fill = col_vermilion) +
+  annotate("text", x = 0.91, y = 75.2, label = "Obs. Y(1) = 75", hjust = 1,
+           size = 2.9, fontface = "bold", color = col_vermilion) +
+  annotate("text", x = 0.91, y = 71.0, label = "ATT = +8", hjust = 1,
+           size = 2.9, fontface = "bold", color = col_jade) +
+  annotate("text", x = 0.91, y = 66.8, label = "Unobs. Y(0) = 67", hjust = 1,
+           size = 2.8, color = col_indigo) +
+  # Untutored (x = 2): Y(0) = 85 -> Y(1) = 93
+  annotate("segment", x = 2, xend = 2, y = 86.4, yend = 91.6,
+           color = col_jade, linetype = "dashed", linewidth = 1.05,
+           arrow = arrow(length = unit(0.16, "cm"), type = "closed")) +
+  annotate("point", x = 2, y = 85, shape = 21, size = 4.3, stroke = 0.9,
+           color = col_indigo, fill = col_indigo) +
+  annotate("point", x = 2, y = 93, shape = 24, size = 4.2, stroke = 1.2,
+           color = col_vermilion, fill = "white") +
+  annotate("text", x = 2.09, y = 93.2, label = "Unobs. Y(1) = 93", hjust = 0,
+           size = 2.8, color = col_vermilion) +
+  annotate("text", x = 2.09, y = 89.0, label = "ATU = +8", hjust = 0,
+           size = 2.9, fontface = "bold", color = col_jade) +
+  annotate("text", x = 2.09, y = 84.8, label = "Obs. Y(0) = 85", hjust = 0,
+           size = 2.9, fontface = "bold", color = col_indigo) +
+  annotate("label", x = 1.5, y = 60.5,
+           label = "Naive = 75 - 85 = -10  (= ATE +8 + Baseline bias -18)",
+           size = 2.8, fontface = "bold", color = "#262422",
+           fill = "white", label.size = 0.3) +
+  scale_x_continuous(breaks = c(1, 2), labels = c("Tutored (D = 1)", "Untutored (D = 0)")) +
+  coord_cartesian(xlim = c(0.28, 2.78), ylim = c(58, 98)) +
+  labs(
+    title = "A. Baseline Selection Bias (Different Y(0))",
+    subtitle = "Same +8 gain, but lower starting line flips naive sign",
+    x = NULL,
+    y = "Exam score"
+  ) +
+  theme_book
+
+# Panel B: HTE bias (identical 70-point baseline, sorting on gains +12 vs +4)
+p_bias_hte <- ggplot() +
+  annotate("segment", x = 1.06, xend = 1.94, y = 70, yend = 70,
+           linetype = "dashed", color = "#8A837A", linewidth = 0.85) +
+  annotate("label", x = 1.5, y = 65.8,
+           label = "Same baseline: Y(0) = 70 (Baseline bias = 0)",
+           size = 2.75, fontface = "bold", color = "#5C5752",
+           fill = "#F8F3EC", label.size = 0.25) +
+  annotate("segment", x = 1.06, xend = 2.14, y = 78, yend = 78,
+           linetype = "dashed", color = col_jade, linewidth = 0.85) +
+  annotate("text", x = 2.18, y = 78.0, label = "ATE level\n(+8 -> 78)", hjust = 0,
+           size = 2.75, fontface = "bold", color = col_jade, lineheight = 1.05) +
+  annotate("segment", x = 1.06, xend = 1.50, y = 82, yend = 82,
+           linetype = "dotted", color = col_indigo, linewidth = 0.8) +
+  annotate("segment", x = 1.48, xend = 1.48, y = 78.3, yend = 81.7,
+           color = col_indigo, linewidth = 1.35,
+           arrow = arrow(ends = "both", length = unit(0.15, "cm"), type = "closed")) +
+  annotate("segment", x = 1.60, xend = 1.51, y = 88.2, yend = 80.3,
+           color = col_indigo, linewidth = 0.65) +
+  annotate("label", x = 1.62, y = 90.8,
+           label = "HTE bias (sorting on gains) = +4 pts\n(1 - \u03c0)(ATT - ATU) = 0.5 \u00d7 (12 - 4)",
+           size = 2.8, fontface = "bold", color = col_indigo,
+           fill = "#EBF2F7", label.size = 0.35, lineheight = 1.15) +
+  # Tutored (x = 1): Y(0) = 70 -> Y(1) = 82 (+12)
+  annotate("segment", x = 1, xend = 1, y = 71.4, yend = 80.6,
+           color = col_jade, linewidth = 1.25,
+           arrow = arrow(length = unit(0.17, "cm"), type = "closed")) +
+  annotate("point", x = 1, y = 70, shape = 21, size = 4.2, stroke = 1.2,
+           color = col_indigo, fill = "white") +
+  annotate("point", x = 1, y = 82, shape = 24, size = 4.3, stroke = 0.9,
+           color = col_vermilion, fill = col_vermilion) +
+  annotate("text", x = 0.91, y = 82.0, label = "Obs. Y(1) = 82", hjust = 1,
+           size = 2.9, fontface = "bold", color = col_vermilion) +
+  annotate("text", x = 0.91, y = 76.0, label = "ATT = +12", hjust = 1,
+           size = 2.9, fontface = "bold", color = col_jade) +
+  annotate("text", x = 0.91, y = 70.0, label = "Unobs. Y(0) = 70", hjust = 1,
+           size = 2.8, color = col_indigo) +
+  # Untutored (x = 2): Y(0) = 70 -> Y(1) = 74 (+4)
+  annotate("segment", x = 2, xend = 2, y = 71.1, yend = 73.1,
+           color = col_jade, linetype = "dashed", linewidth = 1.05,
+           arrow = arrow(length = unit(0.13, "cm"), type = "closed")) +
+  annotate("point", x = 2, y = 70, shape = 21, size = 4.3, stroke = 0.9,
+           color = col_indigo, fill = col_indigo) +
+  annotate("point", x = 2, y = 74, shape = 24, size = 4.2, stroke = 1.2,
+           color = col_vermilion, fill = "white") +
+  annotate("text", x = 2.09, y = 74.2, label = "Unobs. Y(1) = 74 (ATU +4)", hjust = 0,
+           size = 2.7, color = col_vermilion) +
+  annotate("text", x = 2.09, y = 70.0, label = "Obs. Y(0) = 70", hjust = 0,
+           size = 2.9, fontface = "bold", color = col_indigo) +
+  annotate("label", x = 1.5, y = 60.5,
+           label = "Naive = 82 - 70 = +12  (= ATE +8 + HTE bias +4)",
+           size = 2.8, fontface = "bold", color = "#262422",
+           fill = "white", label.size = 0.3) +
+  scale_x_continuous(breaks = c(1, 2), labels = c("Tutored (D = 1)", "Untutored (D = 0)")) +
+  coord_cartesian(xlim = c(0.28, 2.88), ylim = c(58, 98)) +
+  labs(
+    title = "B. HTE Bias (Sorting on Gains)",
+    subtitle = "Same 70-pt baseline, but high-gain students enroll above ATE (+8)",
+    x = NULL,
+    y = NULL
+  ) +
+  theme_book
+
+p_bias_base + p_bias_hte + plot_layout(widths = c(1, 1.04))
+```
 
 ::: {.callout-important}
 ## Key Intuition: Even Zero Baseline Selection Bias Does Not Guarantee ATE
@@ -214,14 +347,14 @@ Check the algebra on six students from our statistics class. Here, tutored and u
 
 | Student $i$ | Tutored ($D_i$) | Score without Tutoring $Y_i(0)$ | Score with Tutoring $Y_i(1)$ | Individual Gain $\tau_i$ | Observed Score $Y_i$ |
 |:---:|:---:|:---:|:---:|:---:|:---:|
-| 1 | 1 (Yes) | 68 | 80 | +12 | 80 |
-| 2 | 1 (Yes) | 70 | 80 | +10 | 80 |
-| 3 | 1 (Yes) | 72 | 86 | +14 | 86 |
-| 4 | 0 (No) | 68 | 70 | +2 | 68 |
-| 5 | 0 (No) | 70 | 74 | +4 | 70 |
-| 6 | 0 (No) | 72 | 78 | +6 | 72 |
+| 1 | 1 (Yes) | [68]{.cf-cell} | 80 | +12 | 80 |
+| 2 | 1 (Yes) | [70]{.cf-cell} | 80 | +10 | 80 |
+| 3 | 1 (Yes) | [72]{.cf-cell} | 86 | +14 | 86 |
+| 4 | 0 (No) | 68 | [70]{.cf-cell} | +2 | 68 |
+| 5 | 0 (No) | 70 | [74]{.cf-cell} | +4 | 70 |
+| 6 | 0 (No) | 72 | [78]{.cf-cell} | +6 | 72 |
 
-: Six-student walkthrough illustrating pure sorting on gains with zero baseline selection bias. {#tbl-hand-calc-ch2}
+: Six-student walkthrough illustrating pure sorting on gains with zero baseline selection bias. Shaded cells mark unobserved counterfactual scenarios (what tutored students would have scored without tutoring, and what untutored students would have scored with tutoring). {#tbl-hand-calc-ch2}
 
 Compute each piece by hand:
 
@@ -248,17 +381,21 @@ Y_i(1) &= Y_i(0) + \tau_i && \text{(score with tutoring)}
 \end{aligned}
 $$
 
-Each chunk in the new third line, $\tau_i = 8.0 - 3.5\,Z_i + \eta_i$, captures a distinct source of variation in how much tutoring helps a student:
+Each variable and chunk in this four-line DGP plays a distinct role in our tutoring classroom:
 
-- **$8.0$ (baseline average gain):** The expected score lift for a student with average prior preparation ($Z_i = 0$).
-- **$-3.5\,Z_i$ (diminishing return by prior preparation):** The negative slope reflects catch-up dynamics—tutoring delivers a larger boost to struggling students (for example, +11.5 points on average at $Z_i = -1$) and a smaller boost to already-prepared students (+4.5 points at $Z_i = +1$).
-- **$+\eta_i$ (individual learning-style fit):** Captures differences among students with the *same* preparation—for example, whether a student thrives in interactive 1-on-1 discussion ($\eta_i > 0$) or learns better studying independently ($\eta_i < 0$). Because both $Z_i$ and $\eta_i$ have mean zero across the class, the class-wide **ATE remains +8.0 points**, matching Chapter 1.
+- **Prior preparation ($Z_i \sim \mathcal{N}(0, 1)$):** Identical to Chapter 1, $Z_i$ is drawn from a standard normal distribution (mean 0, standard deviation 1) representing each student's incoming math preparation ($Z_i = 0$ is class average, $Z_i < 0$ is weaker preparation, and $Z_i > 0$ is stronger preparation).
+- **Baseline score without tutoring ($Y_i(0) = 74 + 10\,Z_i + \varepsilon_i$):** Also unchanged from Chapter 1—an average baseline score ($74$), plus a preparation advantage ($10\,Z_i$, or +10 points per standard deviation), plus exam-day variation ($\varepsilon_i \sim \mathcal{N}(0, 5^2)$, normal with mean 0 and standard deviation 5).
+- **Heterogeneous individual gain ($\tau_i = 8.0 - 3.5\,Z_i + \eta_i$):** This new third equation replaces Chapter 1's constant $+8$ with three distinct chunks governing how much tutoring helps student $i$:
+  - **$8.0$ (baseline average gain):** The expected score lift for a student with average prior preparation ($Z_i = 0$) and average tutoring fit ($\eta_i = 0$).
+  - **$-3.5\,Z_i$ (diminishing return by prior preparation):** Links prior preparation $Z_i$ directly to the treatment gain $\tau_i$ as well as to the baseline score $Y_i(0)$. The negative slope reflects catch-up dynamics—tutoring delivers a larger boost to struggling students (+11.5 points on average at $Z_i = -1$) and a smaller boost to already-prepared students (+4.5 points at $Z_i = +1$).
+  - **$+\eta_i$ (individual learning-style fit, $\eta_i \sim \mathcal{N}(0, 2.5^2)$):** Drawn from a normal distribution with mean 0 and standard deviation 2.5, completely independent of $Z_i$ and $Y_i(0)$. Among students with identical preparation, it captures whether interactive 1-on-1 tutoring clicks with a student ($\eta_i > 0$) or whether independent study suits them better ($\eta_i < 0$). Because both $Z_i$ and $\eta_i$ have mean zero across the class, the class-wide **ATE remains +8.0 points**, matching Chapter 1.
+- **Potential score with tutoring ($Y_i(1) = Y_i(0) + \tau_i$):** Combines each student's own untreated score $Y_i(0)$ with their personal tutoring gain $\tau_i$.
 
-We compare three enrollment patterns on the exact same 2,000 students:
+We now compare three enrollment regimes—governing *who* chooses tutoring—on the exact same 2,000 students:
 
-1. **Random assignment (RCT):** $P(D_i = 1) = 0.50$ (a fair coin flip for every student).
-2. **Struggling students enroll (negative $Z_i$):** Students with lower prior preparation enroll at much higher rates, $P(D_i = 1 \mid Z_i) = \text{logit}^{-1}(-1.5\,Z_i)$.
-3. **Sorting purely on learning-style fit ($\eta_i$):** Students who privately know tutoring clicks with their learning style ($\eta_i > 0$) enroll more often, $P(D_i = 1 \mid \eta_i) = \text{logit}^{-1}(0.75\,\eta_i)$—completely independent of baseline score $Y_i(0)$.
+1. **Random assignment (RCT):** $P(D_i = 1) = 0.50$. Enrollment is a fair coin flip unrelated to $Z_i$ or $\eta_i$, setting both baseline bias and HTE bias to zero.
+2. **Struggling students enroll (selection on $Z_i$):** $P(D_i = 1 \mid Z_i) = \text{logit}^{-1}(-1.5\,Z_i)$. The chunk $-1.5\,Z_i$ raises enrollment among lower-preparation students. Because $Z_i$ enters *both* $Y_i(0)$ and $\tau_i$, negative baseline selection bias and positive HTE bias act simultaneously.
+3. **Sorting purely on learning-style fit (selection on $\eta_i$):** $P(D_i = 1 \mid \eta_i) = \text{logit}^{-1}(0.75\,\eta_i)$. The chunk $0.75\,\eta_i$ raises enrollment among students who know tutoring fits them well ($\eta_i > 0$). Because $\eta_i$ is independent of $Y_i(0)$ yet directly enters $\tau_i$, baseline selection bias is zero while pure sorting on gains (HTE bias) remains.
 
 ```{r}
 #| label: sim-heterogeneous-students

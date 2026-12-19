@@ -158,6 +158,21 @@ table.table thead th {
   font-weight: 600;
 }
 
+// Subtle Dancheong ochre-cream shading for unobserved counterfactual (hypothetical) cells
+table.table td:has(.cf-cell),
+table td:has(.cf-cell) {
+  --bs-table-bg: #F9ECD4;
+  --bs-table-accent-bg: #F9ECD4;
+  background-color: #F9ECD4 !important;
+  color: #6E470D;
+  font-style: italic;
+}
+
+.cf-cell {
+  color: #6E470D;
+  font-style: italic;
+}
+
 // Figure captions
 figcaption.figure-caption,
 .quarto-float-caption {
