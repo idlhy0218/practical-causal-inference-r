@@ -61,10 +61,15 @@ A **Directed Acyclic Graph (DAG)** encodes our causal theory about how data are 
 
 The most informative parts of a DAG are often the **missing arrows**. Drawing $X \to D$ allows $X$ to affect $D$; *omitting* an arrow between $A$ and $B$ makes the strong substantive assumption that $A$ has zero direct causal effect on $B$.
 
-A **path** between treatment $D$ and outcome $Y$ is any sequence of connected nodes regardless of arrow direction. Paths come in two types:
+A **path** between treatment $D$ and outcome $Y$ is any sequence of connected nodes regardless of arrow direction. Think of each path as a **channel through which statistical association can flow** between $D$ and $Y$:
 
-1. **Causal (front-door) paths:** Every arrow along the path points forward from $D$ toward $Y$ (for example, $D \to Y$ or $D \to M \to Y$). We want to keep these paths **open**.
-2. **Non-causal (backdoor) paths:** Any path between $D$ and $Y$ that begins with an arrow pointing *into* $D$ (for example, $D \leftarrow X \to Y$). Open backdoor paths transmit non-causal correlation (confounding) and must be **blocked**.
+- **An open path** allows statistical association to travel from one end to the other, making $D$ and $Y$ move together in the data.
+- **A closed (blocked) path** stops association from traveling across it, so that path generates zero correlation between $D$ and $Y$.
+
+Paths fall into two types depending on arrow direction:
+
+1. **Causal (front-door) paths:** Every arrow along the path points forward from $D$ toward $Y$ (for example, $D \to Y$ or $D \to M \to Y$). Because genuine causal effects flow along these paths, we want to keep them **open**.
+2. **Non-causal (backdoor) paths:** Any path between $D$ and $Y$ that begins with an arrow pointing *into* $D$ (for example, $D \leftarrow X \to Y$). Because open backdoor paths transmit spurious confounding correlation, we must **close (block)** them.
 
 ::: {.callout-note}
 ## Connecting DAGs and Potential Outcomes
@@ -261,13 +266,20 @@ If a researcher naively controls for post-graduation occupation $M_i$, the regre
 
 ### 3. Collider (Common Effect): Skill, Connections, and Elite Hiring
 
-Finally, consider a classic labor-market collider. Suppose across all job applicants ($N = 1{,}500$), **technical skill** ($D_i \sim \mathcal{N}(0, 1)$) and **social connections** ($Y_i \sim \mathcal{N}(0, 1)$) are **completely unrelated** (true causal effect = **0.0**). An elite firm hires applicants whose combined score exceeds a threshold:
+Finally, consider the structure beginners find most surprising: a **collider**. Intuition often suggests that adding more controls always makes comparisons fairer, yet conditioning on a **common effect** of two causes—or restricting the sample based on that shared outcome—actually *creates* spurious correlation where none existed.
+
+Two everyday examples make the mechanism click immediately:
+
+- **Hollywood actors (looks and acting talent):** In the general population, physical attractiveness and acting ability are unrelated. Yet if becoming a major movie star requires being either exceptionally attractive or exceptionally talented ($\text{Looks} \to \text{Stardom} \leftarrow \text{Talent}$), restricting attention to **Hollywood stars** creates a distorted trade-off: stars with ordinary looks are almost always phenomenal actors, while less talented stars tend to be extraordinarily good-looking. Looking only at stars produces the illusion that better-looking actors are worse performers.
+- **NBA players (height and shooting skill):** Among everyday people, being tall does not make someone worse at shooting free throws. Reaching the NBA, however, requires extreme height or elite shooting ($\text{Height} \to \text{NBA} \leftarrow \text{Shooting}$). Inside the **selected pool of NBA players**, shorter guards survive only by being lights-out shooters, while seven-foot centers make rosters even with shaky jumpers—creating an artificial negative correlation between height and shooting percentage.
+
+Now let us simulate a classic labor-market collider: **elite hiring**. Suppose across all job applicants ($N = 1{,}500$), **technical skill** ($D_i \sim \mathcal{N}(0, 1)$) and **social connections** ($Y_i \sim \mathcal{N}(0, 1)$) are **completely unrelated** (true causal effect = **0.0**). The applicant pool contains an even mix of people strong in both, strong in one, and weak in both. An elite firm hires applicants whose combined score exceeds a threshold:
 
 $$C_i = \mathbb{1}(D_i + Y_i + \varepsilon_i > 1.2)$$
 
-Here $\mathbb{1}(\cdot)$ is an **indicator function** equal to `1` (hired) when the condition inside holds and `0` (not hired) otherwise. Substantively, the chunk $D_i + Y_i + \varepsilon_i > 1.2$ encodes a compensatory hiring rule: technical skill ($D_i$) and social connections ($Y_i$) add together—alongside small interview noise ($\varepsilon_i$)—to clear the firm's `1.2` threshold, meaning strength in one trait can compensate for weakness in the other.
+Here $\mathbb{1}(\cdot)$ is an **indicator function** equal to `1` (hired) when the condition inside holds and `0` (not hired) otherwise. Substantively, the chunk $D_i + Y_i + \varepsilon_i > 1.2$ encodes a compensatory hiring rule: technical skill ($D_i$) and social connections ($Y_i$) add together—alongside small interview noise ($\varepsilon_i$)—to clear the firm's $1.2$ threshold, meaning strength in one trait can compensate for weakness in the other.
 
-Why does conditioning on hired workers ($C_i = 1$) create a fake **negative** correlation? Think about an applicant who made it past the bar ($D_i + Y_i > 1.2$): if you learn that this hired employee has very *weak* social connections ($Y_i < 0$), then they *must* have exceptionally high technical skill ($D_i > 1.2$) to have been hired at all. Conditioning on a shared outcome induces negative dependence between two independent causes.
+Why does examining **only hired workers ($C_i = 1$)** create a sharp fake **negative** correlation? Because the hiring bar ($D_i + Y_i > 1.2$) slices off applicants who are **weak in both traits**. Once you know an employee cleared that bar, learning they have very *weak* social connections ($Y_i < 0$) implies they *must* possess exceptionally high technical skill ($D_i$) to have been hired at all; conversely, an employee with modest skill who still got hired likely relied on strong connections. Conditioning on a shared outcome $C$ (whether by analyzing only hired workers or adding $C$ as a regression control) opens a spurious negative path between two completely independent causes.
 
 @fig-three-sims runs all three simulations side by side.
 
@@ -496,7 +508,7 @@ Each line corresponds directly to a causal arrow in @fig-college-dag:
 - **College graduation ($D_i \sim \text{Bernoulli}(\text{logit}^{-1}(1.3\,X_i))$):** Here $\text{Bernoulli}(p)$ denotes a binary 0/1 draw with probability $p$. Because only $1.3\,X_i$ enters the graduation probability, $X_i$ opens a backdoor path while $P_i$ does not.
 - **Occupation mediator ($M_i = 1.2\,D_i + 0.5\,X_i + \nu_i$):** Captures how both college graduation ($1.2\,D_i$) and family background ($0.5\,X_i$) boost placement into higher-skill occupations.
 - **Annual earnings ($Y_i = 40 + 4.8\,D_i + 6.0\,M_i + 6.0\,X_i + 7.5\,P_i + \varepsilon_i$):** Combines the direct college premium ($4.8\,D_i$), the occupational wage return ($6.0\,M_i$), the family-SES earnings advantage ($6.0\,X_i$), and the return to pre-college skill ($7.5\,P_i$). Substituting $M_i$ confirms the exact **total causal return to college**: $4.8 + 6.0(1.2) = \mathbf{+12.0}$ (\$12,000/year).
-- **Executive promotion collider ($C_i = \mathbb{1}(0.8\,D_i + 0.14(Y_i - 45) + \omega_i > 1.0)$):** Captures two distinct inputs into promotion—credential signaling from college ($0.8\,D_i$) and demonstrated earnings performance ($0.14(Y_i - 45)$). Because both $D_i$ and $Y_i$ feed into $C_i$, controlling for executive status opens a collider path.
+- **Executive promotion collider ($C_i = \mathbb{1}(0.8\,D_i + 0.14(Y_i - 45) + \omega_i > 1.0)$):** Executive promotion is a **common effect** driven by *both* credential signaling from a college degree ($0.8\,D_i$) and demonstrated earnings performance ($0.14(Y_i - 45)$), forming the collider $D \to C \leftarrow Y$. Controlling for executive status $C_i$ in a regression forces the estimator to compare college graduates and non-graduates *only within the same executive tier* (executives vs. executives, non-executives vs. non-executives). A non-graduate ($D_i = 0$) who still reached the executive rank without a degree credential must have delivered extraordinary earnings performance ($Y_i$) to compensate, whereas a college graduate ($D_i = 1$) could clear the promotion bar at lower earnings thanks to the degree signal. Comparing them inside the executive pool makes non-graduates look unusually high-earning and artificially drags down the estimated return to college.
 
 We now fit **six specifications**—both in a single sample ($N = 2{,}000$) and across **500 Monte Carlo studies**—to compare every control choice (@fig-kitchen-sink).
 
@@ -635,10 +647,11 @@ p_mc_dag <- ggplot(mc_plot_df, aes(x = Est, fill = Spec, color = Spec, linetype 
 p_forest + p_mc_dag + plot_layout(widths = c(1.05, 1.0))
 ```
 
-Look closely at the contrast between Models 2, 3, and 6 in @fig-kitchen-sink:
+Look closely at the contrast across key models in @fig-kitchen-sink:
 
 - **Model 2 (`+ X`):** Blocks the confounder backdoor path and recovers **+`r sprintf("%.2f", mc_spec_tbl[["Mean Est."]][2])`k** (virtually zero bias), with Monte Carlo SD = `r sprintf("%.2f", mc_spec_tbl[["MC SD"]][2])`.
 - **Model 3 (`+ X + P`):** Adding the neutral pre-treatment outcome predictor $P$ keeps zero bias (**+`r sprintf("%.2f", mc_spec_tbl[["Mean Est."]][3])`k**) while cutting the standard deviation sharply from `r sprintf("%.2f", mc_spec_tbl[["MC SD"]][2])` down to **`r sprintf("%.2f", mc_spec_tbl[["MC SD"]][3])`**!
+- **Model 5 (`+ X + C`):** Even with the confounder $X$ properly controlled, adding the executive-promotion collider $C$ pulls the estimate sharply down from +12.0k to **+`r sprintf("%.2f", mc_spec_tbl[["Mean Est."]][5])`k** (a bias of **`r sprintf("%+.2f", mc_spec_tbl$Bias[5])`k**) because comparing workers within the same executive rank pits unusually high-performing non-graduates against average college-educated executives.
 - **Model 6 (Kitchen-sink):** Including $M$ and $C$ alongside $X$ and $P$ collapses the estimate to **+`r sprintf("%.2f", mc_spec_tbl[["Mean Est."]][6])`k**—a bias of **`r sprintf("%+.2f", mc_spec_tbl$Bias[6])`k**—with a deceptively narrow confidence interval that makes a wrong answer look statistically precise.
 
 ### A Desk Reference for Choosing Controls

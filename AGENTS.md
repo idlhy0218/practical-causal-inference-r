@@ -155,7 +155,7 @@ Use identical mathematical symbols across all 15 chapters:
 
 ### Prose Style Rules
 - Write crisp, clear scholarly prose free of AI filler (`delve`, `tapestry`, `landscape`, `pivotal`, `underscores`, theatrical pivots, or aphoristic "mic-drop" closings).
-- **Korean prose tone (`ko/`):** Write idiomatic, natural Korean academic prose (`~합니다`, `~해 봅시다`, `~보세요`, `~확인할 수 있습니다`). **Never use stiff `-시오` / `-십시오` imperative endings** (e.g., avoid `보십시오`, `눈여겨보십시오`, `비교해 보십시오`, `확인하십시오`), avoid awkward callout headers like `핵심 직관:` (use crisp `핵심:` instead), and avoid literal English-to-Korean translationese (such as `"~교실 말로"`, `"커튼 뒤"`, `"~이야기로"`, `"가상 ~ 수업/연구/세계"`, or English-style em-dash splices `— ... —`).
+- **Korean prose tone (`ko/`):** Write idiomatic, natural Korean academic prose (`~합니다`, `~해 봅시다`, `~보세요`, `~확인할 수 있습니다`). **Never use stiff `-시오` / `-십시오` imperative endings** (e.g., avoid `보십시오`, `눈여겨보십시오`, `비교해 보십시오`, `확인하십시오`), avoid awkward callout headers like `핵심 직관:` (use crisp `핵심:` instead), and avoid literal English-to-Korean translationese (such as `"~교실 말로"`, `"커튼 뒤"`, `"~이야기로"`, `"가상 ~ 수업/연구/세계"`, `"후손"` for DAG *descendant*—use `"영향을 받는 변수(처치 후 변수)"` instead—or English-style em-dash splices `— ... —`).
 - Distinguish **percent (`%`)** from **percentage points (`pp` / `%p`)**, and never describe a confounded correlation using causal verbs unless identification holds.
 - Write each Markdown paragraph on one continuous line without mid-sentence hard line breaks.
 
